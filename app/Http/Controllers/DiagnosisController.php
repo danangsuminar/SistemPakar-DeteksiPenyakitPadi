@@ -119,4 +119,42 @@ class DiagnosisController extends Controller
 
         return view('diagnosis.history', compact('riwayats'));
     }
+
+    /**
+     * Menghapus Satu Riwayat Diagnosis
+     */
+    public function destroy($id)
+    {
+        $riwayat = RiwayatDiagnosis::findOrFail($id);
+        
+        // Hapus juga data diagnosis yang terkait jika ingin menghapus total
+        if ($riwayat->diagnosis) {
+            $riwayat->diagnosis->delete();
+        }
+        
+        $riwayat->delete();
+
+        return redirect()->route('diagnosis.history')
+            ->with('success', 'Satu riwayat diagnosis berhasil dihapus.');
+    }
+
+    /**
+     * Menghapus Semua Riwayat Diagnosis
+     */
+    public function destroyAll()
+    {
+        // Karena ada relasi ke tabel diagnosis, kita perlu menghapus diagnosis terkait
+        // atau jika onDelete('cascade') sudah diatur di database, cukup hapus riwayat atau diagnosisnya.
+        // Asumsi lebih aman mengambil semua riwayat dan hapus diagnosis terkait
+        $riwayats = RiwayatDiagnosis::all();
+        foreach ($riwayats as $riwayat) {
+            if ($riwayat->diagnosis) {
+                $riwayat->diagnosis->delete();
+            }
+            $riwayat->delete();
+        }
+
+        return redirect()->route('diagnosis.history')
+            ->with('success', 'Semua riwayat diagnosis berhasil dihapus.');
+    }
 }

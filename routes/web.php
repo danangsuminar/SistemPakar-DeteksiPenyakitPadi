@@ -9,3 +9,5 @@ Route::get('/diagnosis/form', [DiagnosisController::class, 'create'])->name('dia
 Route::post('/diagnosis/proses', [DiagnosisController::class, 'store'])->name('diagnosis.store');
 Route::get('/diagnosis/hasil/{id}', [DiagnosisController::class, 'show'])->name('diagnosis.show');
 Route::get('/riwayat', [DiagnosisController::class, 'history'])->name('diagnosis.history');
+Route::delete('/riwayat/{id}', [DiagnosisController::class, 'destroy'])->name('diagnosis.destroy');
+Route::delete('/riwayat', [DiagnosisController::class, 'destroyAll'])->name('diagnosis.destroyAll');
