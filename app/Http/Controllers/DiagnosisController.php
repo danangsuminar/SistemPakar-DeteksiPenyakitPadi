@@ -48,9 +48,26 @@ class DiagnosisController extends Controller
         ]);
 
         $inputSymptoms = $request->input('gejala', []);
+        
+        // 1. Cek apakah ada gejala yang dimasukkan (tidak semuanya "Tidak ada gejala")
+        $hasSymptoms = false;
+        foreach ($inputSymptoms as $val) {
+            if ($this->fuzzyService->mapQualitativeToCrisp($val) > 0) {
+                $hasSymptoms = true;
+                break;
+            }
+        }
+
         $result = $this->fuzzyService->diagnose($inputSymptoms);
 
-        // 1. Simpan tabel diagnosis
+        // 2. Validasi: Jika user memasukkan gejala, namun tidak terdeteksi penyakit apapun
+        if ($hasSymptoms && $result['penyakit_id'] === null) {
+            return redirect()->back()->withInput()->withErrors([
+                'gejala' => 'Gejala tidak valid, silahkan masukkan ulang gejala. Gejala yang Anda pilih tidak merujuk pada suatu penyakit.'
+            ]);
+        }
+
+        // 3. Simpan tabel diagnosis
         $diagnosis = Diagnosis::create([
             'tanggal'     => now()->toDateString(),
             'hasil'       => $result['nama_penyakit'],
