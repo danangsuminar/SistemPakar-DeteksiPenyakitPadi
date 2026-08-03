@@ -169,28 +169,6 @@ class FuzzyService
         // R18: IF G11 Berat AND G12 Berat THEN P06 Berat
         $aggregated['P06']['berat'] = max($aggregated['P06']['berat'], min($fuzzified['G11']['berat'], $fuzzified['G12']['berat']));
 
-        /**
-         * Tambahan Single-Symptom / Fallback Rules:
-         * Agar jika pengguna hanya mengisi salah satu gejala utama dari pasangan (misal G01 saja tanpa G02),
-         * sistem pakar tetap mendeteksi kontribusi gejala tersebut terhadap penyakit terkait secara proporsional.
-         */
-        $diseaseSingleMap = [
-            'P01' => ['G01', 'G02'],
-            'P02' => ['G03', 'G04'],
-            'P03' => ['G05', 'G06'],
-            'P04' => ['G07', 'G10'],
-            'P05' => ['G08', 'G09'],
-            'P06' => ['G11', 'G12', 'G13'],
-        ];
-
-        foreach ($diseaseSingleMap as $pKode => $symptomKodes) {
-            foreach ($symptomKodes as $sKode) {
-                $aggregated[$pKode]['ringan'] = max($aggregated[$pKode]['ringan'], $fuzzified[$sKode]['ringan'] * 0.75);
-                $aggregated[$pKode]['sedang'] = max($aggregated[$pKode]['sedang'], $fuzzified[$sKode]['sedang'] * 0.75);
-                $aggregated[$pKode]['berat']  = max($aggregated[$pKode]['berat'], $fuzzified[$sKode]['berat'] * 0.75);
-            }
-        }
-
         return $aggregated;
     }
 
