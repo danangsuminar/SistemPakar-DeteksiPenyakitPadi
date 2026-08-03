@@ -30,13 +30,16 @@ Sistem tidak sekadar mencocokkan gejala secara kaku, melainkan melakukan kalkula
 ### 3. 🩺 13 Gejala Klinis (`G01 - G13`) & 8 Rekomendasi Penanganan (`O01 - O08`)
 Menampilkan anjuran tindakan medis maupun kultur teknis sesuai penyakit yang terdeteksi (seperti aplikasi Bakterisida, Fungisida Metil Tiofanat, hingga Pola Tanam Jajar Legowo dan Manajemen Drainase Air).
 
-### 4. 👤 Konsultasi Cepat (Guest & Petani Terdaftar)
-Pengguna dapat langsung mendiagnosa sebagai **Petani Tamu (Guest)** atau memilih **Nama Petani** dari daftar otomatis (tanpa proses registrasi yang rumit) untuk melacak riwayat diagnosis masa lalu.
+### 4. 👤 Konsultasi Cepat & Manajemen Riwayat Terpadu
+Pengguna dapat langsung mendiagnosa sebagai **Petani Tamu (Guest)** atau memilih **Nama Petani** dari daftar otomatis (tanpa proses registrasi rumit). Seluruh rekam jejak konsultasi disimpan dengan rapi dan dilengkapi fitur untuk **menghapus riwayat (secara individual maupun massal)**.
 
-### 5. 🎨 Desain Modern (*Wise Design System*)
+### 5. 🛡️ Validasi Gejala Ketat (*Strict Inference & Rollback*)
+Sistem pakar menggunakan evaluasi logika `AND` yang ketat pada himpunan gejala. Jika pengguna memasukkan gejala acak yang tidak memenuhi prasyarat kombinasi penyakit, sistem akan otomatis membatalkan proses (*rollback*) dan memunculkan notifikasi error edukatif. Sebaliknya, jika tidak ada gejala yang dipilih, sistem menyimpulkan tanaman dalam keadaan "Sehat".
+
+### 6. 🎨 Desain Modern (*Wise Design System*)
 Antarmuka berdesain *magazine-style* bernuansa hijau lime `#9fe870`, dark slate `#0e0f0c`, dan kartu berborder-radius besar (`rounded-[24px]` - `rounded-[32px]`) yang responsif di komputer maupun ponsel.
 
-### 6. 📊 Transparansi AI & Cetak Laporan PDF
+### 7. 📊 Transparansi AI & Cetak Laporan PDF
 Menampilkan tabel rincian *breakdown* nilai keanggotaan $\alpha$ (*Ringan, Sedang, Berat*) dan skor COG untuk ke-6 penyakit sekaligus, serta dilengkapi fitur cetak laporan diagnosis siap pakai.
 
 ---
