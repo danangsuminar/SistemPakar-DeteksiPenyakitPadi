@@ -1,0 +1,32 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@theme {
+    --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-display: 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+    --color-wise-green: #9fe870;
+    --color-wise-green-hover: #cdffad;
+    --color-wise-green-neutral: #c5edab;
+    --color-wise-green-pale: #e2f6d5;
+
+    --color-canvas: #ffffff;
+    --color-canvas-soft: #e8ebe6;
+
+    --color-ink: #0e0f0c;
+    --color-ink-deep: #163300;
+    --color-body: #454745;
+    --color-mute: #868685;
+
+    --color-positive: #2ead4b;
+    --color-positive-deep: #054d28;
+    --color-warning: #ffd11a;
+    --color-warning-deep: #b86700;
+    --color-negative: #d03238;
+    --color-negative-deep: #a72027;
+    --color-negative-bg: #320707;
+
+    --radius-wise-xl: 24px;
+}
