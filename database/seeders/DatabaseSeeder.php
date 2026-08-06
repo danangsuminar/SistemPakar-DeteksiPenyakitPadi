@@ -139,5 +139,23 @@ class DatabaseSeeder extends Seeder
                 $penyakit->obats()->sync($obatIds);
             }
         }
+
+        // 5. Mapping Penyakit -> Gejala
+        $gejalaMapping = [
+            'P01' => ['G01', 'G02'],
+            'P02' => ['G03', 'G04'],
+            'P03' => ['G05', 'G06'],
+            'P04' => ['G07', 'G10'],
+            'P05' => ['G08', 'G09'],
+            'P06' => ['G11', 'G12', 'G13'],
+        ];
+
+        foreach ($gejalaMapping as $pKode => $gKodes) {
+            $penyakit = Penyakit::where('kode', $pKode)->first();
+            if ($penyakit) {
+                $gejalaIds = Gejala::whereIn('kode', $gKodes)->pluck('id')->toArray();
+                $penyakit->gejalas()->sync($gejalaIds);
+            }
+        }
     }
 }

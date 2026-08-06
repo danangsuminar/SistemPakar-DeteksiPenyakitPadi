@@ -13,4 +13,9 @@ class Penyakit extends Model
     {
         return $this->belongsToMany(Obat::class, 'penyakit_obat', 'penyakit_id', 'obat_id');
     }
+
+    public function gejalas()
+    {
+        return $this->belongsToMany(Gejala::class, 'gejala_penyakit', 'penyakit_id', 'gejala_id');
+    }
 }

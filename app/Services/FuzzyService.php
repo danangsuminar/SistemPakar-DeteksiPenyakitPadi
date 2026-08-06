@@ -102,72 +102,55 @@ class FuzzyService
      */
     public function evaluateRulesAndAggregate(array $inputSymptoms): array
     {
-        // 1. Fuzzifikasi semua gejala G01 - G13
+        // 1. Ambil semua gejala dari database dan lakukan Fuzzifikasi
+        $semuaGejala = \App\Models\Gejala::all();
         $fuzzified = [];
-        for ($i = 1; $i <= 13; $i++) {
-            $kode = sprintf('G%02d', $i);
+        foreach ($semuaGejala as $gejala) {
+            $kode = $gejala->kode;
             $crispVal = isset($inputSymptoms[$kode]) ? $this->mapQualitativeToCrisp($inputSymptoms[$kode]) : 0.0;
             $fuzzified[$kode] = $this->fuzzify($crispVal);
         }
 
-        // Inisialisasi agregasi tingkat keparahan (Ringan, Sedang, Berat) untuk P01 - P06
         $aggregated = [];
-        for ($i = 1; $i <= 6; $i++) {
-            $pKode = sprintf('P%02d', $i);
+        
+        // 2. Ambil semua penyakit beserta relasi gejalanya dari database (Dynamic Rule Base)
+        $semuaPenyakit = \App\Models\Penyakit::with('gejalas')->get();
+
+        foreach ($semuaPenyakit as $penyakit) {
+            $pKode = $penyakit->kode;
+            
+            // Inisialisasi default 0.0
             $aggregated[$pKode] = ['ringan' => 0.0, 'sedang' => 0.0, 'berat' => 0.0];
+
+            $gejalas = $penyakit->gejalas;
+            
+            // Evaluasi dengan operator MIN (AND Logic secara ketat)
+            if ($gejalas->isNotEmpty()) {
+                $minRingan = 1.0;
+                $minSedang = 1.0;
+                $minBerat = 1.0;
+
+                foreach ($gejalas as $gejala) {
+                    $gKode = $gejala->kode;
+                    
+                    if (isset($fuzzified[$gKode])) {
+                        $minRingan = min($minRingan, $fuzzified[$gKode]['ringan']);
+                        $minSedang = min($minSedang, $fuzzified[$gKode]['sedang']);
+                        $minBerat = min($minBerat, $fuzzified[$gKode]['berat']);
+                    } else {
+                        // Jika gejala tidak valid/hilang, maka AND bernilai 0
+                        $minRingan = 0.0;
+                        $minSedang = 0.0;
+                        $minBerat = 0.0;
+                    }
+                }
+
+                // Jika nilai tidak berubah dari 1.0 (misal gejalas kosong/error), set ke 0.0
+                $aggregated[$pKode]['ringan'] = $minRingan === 1.0 ? 0.0 : $minRingan;
+                $aggregated[$pKode]['sedang'] = $minSedang === 1.0 ? 0.0 : $minSedang;
+                $aggregated[$pKode]['berat']  = $minBerat === 1.0 ? 0.0 : $minBerat;
+            }
         }
-
-        /**
-         * Evaluasi 18 Rules Spesifik (R01 - R18) dari Tabel 3.11
-         * Menggunakan operator MIN untuk antecedents AND, serta operator MAX untuk agregasi ke hasil penyakit
-         */
-        // P01: Hawar Daun Bakteri (Kresek) -> Gejala G01 & G02
-        // R01: IF G01 Ringan AND G02 Ringan THEN P01 Ringan
-        $aggregated['P01']['ringan'] = max($aggregated['P01']['ringan'], min($fuzzified['G01']['ringan'], $fuzzified['G02']['ringan']));
-        // R02: IF G01 Sedang AND G02 Sedang THEN P01 Sedang
-        $aggregated['P01']['sedang'] = max($aggregated['P01']['sedang'], min($fuzzified['G01']['sedang'], $fuzzified['G02']['sedang']));
-        // R03: IF G01 Berat AND G02 Berat THEN P01 Berat
-        $aggregated['P01']['berat'] = max($aggregated['P01']['berat'], min($fuzzified['G01']['berat'], $fuzzified['G02']['berat']));
-
-        // P02: Blas -> Gejala G03 & G04
-        // R04: IF G03 Ringan AND G04 Ringan THEN P02 Ringan
-        $aggregated['P02']['ringan'] = max($aggregated['P02']['ringan'], min($fuzzified['G03']['ringan'], $fuzzified['G04']['ringan']));
-        // R05: IF G03 Sedang AND G04 Sedang THEN P02 Sedang
-        $aggregated['P02']['sedang'] = max($aggregated['P02']['sedang'], min($fuzzified['G03']['sedang'], $fuzzified['G04']['sedang']));
-        // R06: IF G03 Berat AND G04 Berat THEN P02 Berat
-        $aggregated['P02']['berat'] = max($aggregated['P02']['berat'], min($fuzzified['G03']['berat'], $fuzzified['G04']['berat']));
-
-        // P03: Bercak Daun Coklat -> Gejala G05 & G06
-        // R07: IF G05 Ringan AND G06 Ringan THEN P03 Ringan
-        $aggregated['P03']['ringan'] = max($aggregated['P03']['ringan'], min($fuzzified['G05']['ringan'], $fuzzified['G06']['ringan']));
-        // R08: IF G05 Sedang AND G06 Sedang THEN P03 Sedang
-        $aggregated['P03']['sedang'] = max($aggregated['P03']['sedang'], min($fuzzified['G05']['sedang'], $fuzzified['G06']['sedang']));
-        // R09: IF G05 Berat AND G06 Berat THEN P03 Berat
-        $aggregated['P03']['berat'] = max($aggregated['P03']['berat'], min($fuzzified['G05']['berat'], $fuzzified['G06']['berat']));
-
-        // P04: Tungro -> Gejala G07 & G06
-        // R10: IF G07 Ringan AND G06 Ringan THEN P04 Ringan
-        $aggregated['P04']['ringan'] = max($aggregated['P04']['ringan'], min($fuzzified['G07']['ringan'], $fuzzified['G06']['ringan']));
-        // R11: IF G07 Sedang AND G06 Sedang THEN P04 Sedang
-        $aggregated['P04']['sedang'] = max($aggregated['P04']['sedang'], min($fuzzified['G07']['sedang'], $fuzzified['G06']['sedang']));
-        // R12: IF G07 Berat AND G06 Berat THEN P04 Berat
-        $aggregated['P04']['berat'] = max($aggregated['P04']['berat'], min($fuzzified['G07']['berat'], $fuzzified['G06']['berat']));
-
-        // P05: Hawar Pelepah Daun -> Gejala G08 & G09
-        // R13: IF G08 Ringan AND G09 Ringan THEN P05 Ringan
-        $aggregated['P05']['ringan'] = max($aggregated['P05']['ringan'], min($fuzzified['G08']['ringan'], $fuzzified['G09']['ringan']));
-        // R14: IF G08 Sedang AND G09 Sedang THEN P05 Sedang
-        $aggregated['P05']['sedang'] = max($aggregated['P05']['sedang'], min($fuzzified['G08']['sedang'], $fuzzified['G09']['sedang']));
-        // R15: IF G08 Berat AND G09 Berat THEN P05 Berat
-        $aggregated['P05']['berat'] = max($aggregated['P05']['berat'], min($fuzzified['G08']['berat'], $fuzzified['G09']['berat']));
-
-        // P06: Fusarium -> Gejala G11 & G12 (atau G11 & G13)
-        // R16: IF G11 Ringan AND G12 Ringan THEN P06 Ringan
-        $aggregated['P06']['ringan'] = max($aggregated['P06']['ringan'], min($fuzzified['G11']['ringan'], $fuzzified['G12']['ringan']));
-        // R17: IF G11 Sedang AND G12 Sedang THEN P06 Sedang
-        $aggregated['P06']['sedang'] = max($aggregated['P06']['sedang'], min($fuzzified['G11']['sedang'], $fuzzified['G12']['sedang']));
-        // R18: IF G11 Berat AND G12 Berat THEN P06 Berat
-        $aggregated['P06']['berat'] = max($aggregated['P06']['berat'], min($fuzzified['G11']['berat'], $fuzzified['G12']['berat']));
 
         return $aggregated;
     }
