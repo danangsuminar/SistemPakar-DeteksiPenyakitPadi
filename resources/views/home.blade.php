@@ -12,10 +12,6 @@
         <div class="absolute -bottom-32 -left-32 w-96 h-96 bg-[#9fe870]/10 rounded-full blur-3xl pointer-events-none"></div>
 
         <div class="relative z-10 max-w-3xl space-y-6">
-            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-md text-[#9fe870] text-xs font-semibold tracking-wide uppercase">
-                <span class="w-2 h-2 rounded-full bg-[#9fe870] animate-pulse"></span>
-                <span>Sistem Pakar Logika Fuzzy Mamdani</span>
-            </div>
 
             <h1 class="font-display font-extrabold text-4xl sm:text-6xl tracking-tight leading-[1.1] text-white">
                 Deteksi Dini Penyakit Padi dengan <span class="text-[#9fe870]">Presisi AI</span>
@@ -27,7 +23,7 @@
 
             <div class="pt-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
                 <a href="{{ route('diagnosis.form') }}" class="inline-flex justify-center items-center gap-3 bg-[#9fe870] hover:bg-[#8ddb5d] text-[#0e0f0c] font-display font-bold px-8 py-4 rounded-full text-base transition-all shadow-xl shadow-[#9fe870]/20 hover:scale-[1.02]">
-                    <span>Mulai Diagnosis Lahan</span>
+                    <span>Mulai Diagnosis</span>
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
                 </a>
                 <a href="{{ route('diagnosis.history') }}" class="inline-flex justify-center items-center gap-2 bg-white/10 hover:bg-white/15 text-white font-medium px-6 py-4 rounded-full text-base transition-all backdrop-blur-sm border border-white/10">
