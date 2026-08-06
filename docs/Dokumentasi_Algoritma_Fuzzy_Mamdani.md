@@ -1,6 +1,6 @@
 # Dokumentasi Algoritma Sistem Pakar Deteksi Penyakit Padi Menggunakan Logika Fuzzy Mamdani
 
-Dokumen ini menjelaskan secara spesifik, matematis, dan komprehensif mengenai penerapan algoritma **Logika Fuzzy Metode Mamdani (Max-Min Inference)** yang diimplementasikan pada sistem **PadiCheck** (`deteksi-penyakit-padi`). 
+Dokumen ini menjelaskan secara spesifik, matematis, dan komprehensif mengenai penerapan algoritma **Logika Fuzzy Metode Mamdani (Max-Min Inference)** yang diimplementasikan pada sistem (`deteksi-penyakit-padi`). 
 
 Algoritma ini diimplementasikan di dalam berkas kode utama: [`App\Services\FuzzyService.php`](file:///e:/DANANG/Kuliah/3.%20Matkul/SKRIPSI/Repo/deteksi-penyakit-padi/app/Services/FuzzyService.php).
 
@@ -20,7 +20,7 @@ Sistem pakar diagnosis penyakit tanaman padi beroperasi melalui 4 (empat) tahapa
                     │
                     ▼
          ┌─────────────────────┐
-         │  2. EVALUASI ATURAN │ ──► Menerapkan 18 Rule Base (R01-R18) dengan operator MIN (∧)
+         │  2. EVALUASI ATURAN │ ──► Mengekstrak relasi dinamis Penyakit-Gejala dari Database dengan operator MIN (∧)
          └─────────────────────┘
                     │
                     ▼
@@ -90,49 +90,30 @@ $$\mu_{\text{berat}}(x) = \begin{cases} 0 & \text{jika } x \le 45 \\ \frac{x - 4
 
 ---
 
-## 3. Tahap 2: Basis Aturan Inferensi (18 Rule Base Mamdani)
+## 3. Tahap 2: Basis Aturan Inferensi (Dynamic Rule Base)
 
-Sistem pakar menggunakan 18 aturan heuristik (`R01 - R18`) yang menghubungkan pasangan gejala klinis utama terhadap ke-6 kelas penyakit padi. Predikat yang menggunakan operator logika **AND** dievaluasi menggunakan operator **MIN ($\wedge$)** untuk menentukan kekuatan tembakan aturan ($\alpha$-predicate).
+Sistem pakar ini menggunakan arsitektur **Dynamic Rule Base** (*Data-Driven*). Tidak ada aturan yang di-*hardcode* di dalam kode sumber. Alih-alih mengevaluasi 18 aturan heuristik tetap, sistem secara dinamis menghubungkan himpunan gejala klinis utama terhadap seluruh kelas penyakit berdasarkan relasi *many-to-many* (`gejala_penyakit`) di basis data.
 
-### Tabel 18 Aturan Basis Pengetahuan
+Predikat yang menggunakan operator logika **AND** dievaluasi menggunakan operator **MIN ($\wedge$)** secara ketat untuk seluruh gejala yang terhubung pada penyakit bersangkutan untuk menentukan kekuatan tembakan aturan ($\alpha$-predicate).
 
-| Kode Rule | Gejala Antecedent (IF) | Kondisi Logika | Penyakit Konsekuen (THEN) | Tingkat Keparahan |
-| :---: | :--- | :---: | :--- | :---: |
-| **R01** | `G01` Ringan **AND** `G02` Ringan | $\alpha_{R01} = \min(\mu_{\text{ringan}}(G01), \mu_{\text{ringan}}(G02))$ | **P01 - Hawar Daun Bakteri (Kresek)** | Ringan |
-| **R02** | `G01` Sedang **AND** `G02` Sedang | $\alpha_{R02} = \min(\mu_{\text{sedang}}(G01), \mu_{\text{sedang}}(G02))$ | **P01 - Hawar Daun Bakteri (Kresek)** | Sedang |
-| **R03** | `G01` Berat **AND** `G02` Berat | $\alpha_{R03} = \min(\mu_{\text{berat}}(G01), \mu_{\text{berat}}(G02))$ | **P01 - Hawar Daun Bakteri (Kresek)** | Berat |
-| **R04** | `G03` Ringan **AND** `G04` Ringan | $\alpha_{R04} = \min(\mu_{\text{ringan}}(G03), \mu_{\text{ringan}}(G04))$ | **P02 - Blas (Rice Blast)** | Ringan |
-| **R05** | `G03` Sedang **AND** `G04` Sedang | $\alpha_{R05} = \min(\mu_{\text{sedang}}(G03), \mu_{\text{sedang}}(G04))$ | **P02 - Blas (Rice Blast)** | Sedang |
-| **R06** | `G03` Berat **AND** `G04` Berat | $\alpha_{R06} = \min(\mu_{\text{berat}}(G03), \mu_{\text{berat}}(G04))$ | **P02 - Blas (Rice Blast)** | Berat |
-| **R07** | `G05` Ringan **AND** `G06` Ringan | $\alpha_{R07} = \min(\mu_{\text{ringan}}(G05), \mu_{\text{ringan}}(G06))$ | **P03 - Bercak Daun Coklat (Brown Spot)** | Ringan |
-| **R08** | `G05` Sedang **AND** `G06` Sedang | $\alpha_{R08} = \min(\mu_{\text{sedang}}(G05), \mu_{\text{sedang}}(G06))$ | **P03 - Bercak Daun Coklat (Brown Spot)** | Sedang |
-| **R09** | `G05` Berat **AND** `G06` Berat | $\alpha_{R09} = \min(\mu_{\text{berat}}(G05), \mu_{\text{berat}}(G06))$ | **P03 - Bercak Daun Coklat (Brown Spot)** | Berat |
-| **R10** | `G07` Ringan **AND** `G06` Ringan | $\alpha_{R10} = \min(\mu_{\text{ringan}}(G07), \mu_{\text{ringan}}(G06))$ | **P04 - Tungro** | Ringan |
-| **R11** | `G07` Sedang **AND** `G06` Sedang | $\alpha_{R11} = \min(\mu_{\text{sedang}}(G07), \mu_{\text{sedang}}(G06))$ | **P04 - Tungro** | Sedang |
-| **R12** | `G07` Berat **AND** `G06` Berat | $\alpha_{R12} = \min(\mu_{\text{berat}}(G07), \mu_{\text{berat}}(G06))$ | **P04 - Tungro** | Berat |
-| **R13** | `G08` Ringan **AND** `G09` Ringan | $\alpha_{R13} = \min(\mu_{\text{ringan}}(G08), \mu_{\text{ringan}}(G09))$ | **P05 - Hawar Pelepah Daun (Sheath Blight)** | Ringan |
-| **R14** | `G08` Sedang **AND** `G09` Sedang | $\alpha_{R14} = \min(\mu_{\text{sedang}}(G08), \mu_{\text{sedang}}(G09))$ | **P05 - Hawar Pelepah Daun (Sheath Blight)** | Sedang |
-| **R15** | `G08` Berat **AND** `G09` Berat | $\alpha_{R15} = \min(\mu_{\text{berat}}(G08), \mu_{\text{berat}}(G09))$ | **P05 - Hawar Pelepah Daun (Sheath Blight)** | Berat |
-| **R16** | `G11` Ringan **AND** `G12` Ringan | $\alpha_{R16} = \min(\mu_{\text{ringan}}(G11), \mu_{\text{ringan}}(G12))$ | **P06 - Fusarium / Busuk Bakal Malai (Bakanae)** | Ringan |
-| **R17** | `G11` Sedang **AND** `G12` Sedang | $\alpha_{R17} = \min(\mu_{\text{sedang}}(G11), \mu_{\text{sedang}}(G12))$ | **P06 - Fusarium / Busuk Bakal Malai (Bakanae)** | Sedang |
-| **R18** | `G11` Berat **AND** `G12` Berat | $\alpha_{R18} = \min(\mu_{\text{berat}}(G11), \mu_{\text{berat}}(G12))$ | **P06 - Fusarium / Busuk Bakal Malai (Bakanae)** | Berat |
+### Evaluasi Dinamis
 
-#### Aturan Proporsional Pendukung (Single-Symptom Fallback)
-Agar sistem tetap robust jika pengguna hanya menginput 1 (satu) gejala tunggal tanpa pasangannya (misalnya hanya menginput `G01=Berat` tetapi `G02=Tidak ada`), sistem menerapkan kontribusi tunggal dengan faktor bobot 0.75 pada derajat keanggotaan penyakit terkait sehingga nilai predikat tidak bernilai nol mutlak:
+Untuk setiap penyakit $P_k$ yang memiliki himpunan gejala $G_1, G_2, \dots, G_n$:
+$$\alpha_{\text{ringan}} = \min(\mu_{\text{ringan}}(G_1), \mu_{\text{ringan}}(G_2), \dots, \mu_{\text{ringan}}(G_n))$$
+$$\alpha_{\text{sedang}} = \min(\mu_{\text{sedang}}(G_1), \mu_{\text{sedang}}(G_2), \dots, \mu_{\text{sedang}}(G_n))$$
+$$\alpha_{\text{berat}} = \min(\mu_{\text{berat}}(G_1), \mu_{\text{berat}}(G_2), \dots, \mu_{\text{berat}}(G_n))$$
 
-$$\alpha_{\text{penyakit, keparahan}} = \max(\alpha_{\text{existing}},\ \mu_{\text{keparahan}}(G_{i}) \times 0.75)$$
+Jika pengguna melewatkan (tidak memilih) salah satu gejala prasyarat, maka nilai keanggotaan untuk gejala tersebut dianggap $0$, sehingga hasil operator **MIN** akan menjadi $0$ (diagnosa untuk penyakit tersebut otomatis gagal / ter-*rollback*). Pendekatan inferensi ketat (*Strict Inference*) ini mencegah terjadinya bias diagnosis ketika gejala tidak memenuhi himpunan lengkap.
 
 ---
 
 ## 4. Tahap 3: Agregasi Output (Max Aggregation)
 
-Setelah seluruh aturan (`R01 - R18` dan aturan pendukung) dievaluasi, sistem melakukan agregasi atau penggabungan area fuzzy untuk masing-masing penyakit dari kelas `P01` hingga `P06` menggunakan operator **MAX ($\vee$)**:
+Karena arsitektur ini secara dinamis menghitung $\alpha$ langsung di perulangan per penyakit, proses agregasi **MAX ($\vee$)** sudah tersirat tereduksi jika sistem diatur sebagai relasi *strict AND*. Dalam pengembangan lanjutan di mana satu penyakit dapat memiliki beberapa cabang (*sub-rules* yang menggunakan operator **OR**), sistem dapat disesuaikan untuk melakukan penggabungan area fuzzy:
 
-$$\alpha_{\text{P01 (Ringan)}} = \max(\alpha_{R01},\ \dots)$$
-$$\alpha_{\text{P01 (Sedang)}} = \max(\alpha_{R02},\ \dots)$$
-$$\alpha_{\text{P01 (Berat)}} = \max(\alpha_{R03},\ \dots)$$
+$$\alpha_{\text{P01 (Ringan)}} = \max(\alpha_{\text{aturan\_1}},\ \dots)$$
 
-Hasil agregasi ini menghasilkan 3 nilai keanggotaan aktif ($\alpha_{\text{ringan}}$, $\alpha_{\text{sedang}}$, $\alpha_{\text{berat}}$) untuk setiap penyakit.
+Namun pada iterasi saat ini, hasil evaluasi *Dynamic Rule Base* menghasilkan 3 nilai keanggotaan aktif tunggal ($\alpha_{\text{ringan}}$, $\alpha_{\text{sedang}}$, $\alpha_{\text{berat}}$) untuk setiap penyakit secara final.
 
 ---
 
@@ -235,7 +216,7 @@ Setelah skor $z^*$ dihitung untuk seluruh 6 kelas penyakit (`P01` sampai `P06`),
 1. **`App\Services\FuzzyService.php`:**
    - Method `mapQualitativeToCrisp()`: Konversi kualitatif (`Ringan` $\to 25.0$, `Sedang` $\to 50.0$, `Berat` $\to 85.0$).
    - Method `muRingan()`, `muSedang()`, `muBerat()`: Kalkulasi fungsi keanggotaan trapesium dan segitiga.
-   - Method `evaluateRulesAndAggregate()`: Evaluasi 18 aturan basis (`R01 - R18`), operator `MIN`, dan agregasi `MAX`.
+   - Method `evaluateRulesAndAggregate()`: Mengekstrak aturan dari tabel basis data `Penyakit::with('gejalas')` lalu mengevaluasinya secara iteratif dengan operator `MIN`.
    - Method `defuzzifyDisease()`: Perhitungan Center of Gravity (`$numerator / $denominator`) pada titik sampel diskrit `$samplePoints = [35, 40, 45, 50, 55, 60, 70, 80]`.
    - Method `diagnose()`: Koordinasi alur inferensi dan pencarian diagnosis dengan skor crisp tertinggi.
 

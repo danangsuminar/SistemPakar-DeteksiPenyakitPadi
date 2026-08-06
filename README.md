@@ -1,4 +1,4 @@
-# 🌾 PadiCheck AI: Sistem Pakar Deteksi Penyakit Padi (Fuzzy Mamdani)
+# Sistem Pakar Deteksi Penyakit Padi (Fuzzy Mamdani)
 
 [![Laravel 12](https://img.shields.io/badge/Laravel-12.x-FF2D20?style=flat-square&logo=laravel&logoColor=white)](https://laravel.com)
 [![PHP 8.5](https://img.shields.io/badge/PHP-8.5+-777BB4?style=flat-square&logo=php&logoColor=white)](https://php.net)
@@ -6,20 +6,20 @@
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4.0-38B2AC?style=flat-square&logo=tailwind-css&logoColor=white)](https://tailwindcss.com)
 [![Fuzzy Mamdani](https://img.shields.io/badge/AI_Engine-Fuzzy_Mamdani-9fe870?style=flat-square&labelColor=0e0f0c)](docs/Dokumentasi_Algoritma_Fuzzy_Mamdani.md)
 
-**PadiCheck AI** adalah aplikasi web sistem pakar (*expert system*) cerdas berbantuan kecerdasan buatan berbasis **Logika Fuzzy Metode Mamdani (*Max-Min Inference*)** untuk mendeteksi dini penyakit yang menyerang tanaman padi dan memberikan rekomendasi penanganan akurat bagi petani Indonesia.
+**Sistem Pakar Deteksi Penyakit Padi** adalah aplikasi web sistem pakar (*expert system*) cerdas berbantuan kecerdasan buatan berbasis **Logika Fuzzy Metode Mamdani (*Max-Min Inference*)** untuk mendeteksi dini penyakit yang menyerang tanaman padi dan memberikan rekomendasi penanganan akurat bagi petani Indonesia.
 
 ---
 
 ## ✨ Keunggulan & Fitur Utama
 
-### 1. 🔬 Algoritma Presisi Logika Fuzzy Mamdani (4 Tahapan)
-Sistem tidak sekadar mencocokkan gejala secara kaku, melainkan melakukan kalkulasi matematis derajat keparahan pada setiap petakan sawah melalui 4 tahap:
+### 1. 🔬 Algoritma Presisi Logika Fuzzy Mamdani Dinamis
+Sistem tidak sekadar mencocokkan gejala secara kaku, melainkan melakukan kalkulasi matematis derajat keparahan pada setiap petakan sawah. Memanfaatkan arsitektur **Dynamic Rule Base** (*Data-Driven Engine*), sistem tidak lagi menggunakan aturan *hard-code* sehingga penambahan penyakit dan gejala baru dapat langsung dikenali. Kalkulasi berjalan melalui 4 tahap:
 - **Fuzzifikasi:** Pemetaan input gejala kualitatif (*Tidak Ada* `0`, *Ringan* `25`, *Sedang* `50`, *Berat* `85`) ke dalam kurva keanggotaan trapesium & segitiga.
-- **Basis Aturan (*18 Rule Base*):** Evaluasi predikat gejala utama menggunakan operator logika `MIN` ($\wedge$) dan aturan bobot pendukung.
+- **Basis Aturan Dinamis:** Evaluasi secara dinamis antara relasi Penyakit dan Gejala dari database menggunakan operator logika `MIN` ($\wedge$).
 - **Agregasi Output:** Penggabungan area fuzzy per penyakit menggunakan operator `MAX` ($\vee$).
 - **Defuzzifikasi (*Center of Gravity / COG*):** Perhitungan titik pusat massa pada sampel diskrit $z = [35, 40, 45, 50, 55, 60, 70, 80]$ untuk menghasilkan skor persentase kepastian diagnosis (`0.0% - 100.0%`).
 
-### 2. 🌾 6 Target Penyakit Utama Padi
+### 2. 🌾 6 Target Penyakit Utama Padi (Dapat Ditambah)
 1. **Hawar Daun Bakteri / Kresek (`P01`)** (*Xanthomonas oryzae pv. oryzae*)
 2. **Blas / Rice Blast (`P02`)** (*Pyricularia oryzae*)
 3. **Bercak Daun Coklat / Brown Spot (`P03`)** (*Bipolaris oryzae*)
@@ -27,7 +27,7 @@ Sistem tidak sekadar mencocokkan gejala secara kaku, melainkan melakukan kalkula
 5. **Hawar Pelepah Daun / Sheath Blight (`P05`)** (*Rhizoctonia solani*)
 6. **Fusarium / Busuk Bakal Malai / Bakanae (`P06`)** (*Fusarium moniliforme*)
 
-### 3. 🩺 13 Gejala Klinis (`G01 - G13`) & 8 Rekomendasi Penanganan (`O01 - O08`)
+### 3. 🩺 Gejala Klinis & Rekomendasi Penanganan
 Menampilkan anjuran tindakan medis maupun kultur teknis sesuai penyakit yang terdeteksi (seperti aplikasi Bakterisida, Fungisida Metil Tiofanat, hingga Pola Tanam Jajar Legowo dan Manajemen Drainase Air).
 
 ### 4. 👤 Konsultasi Cepat & Manajemen Riwayat Terpadu
@@ -39,8 +39,8 @@ Sistem pakar menggunakan evaluasi logika `AND` yang ketat pada himpunan gejala. 
 ### 6. 🎨 Desain Modern (*Wise Design System*)
 Antarmuka berdesain *magazine-style* bernuansa hijau lime `#9fe870`, dark slate `#0e0f0c`, dan kartu berborder-radius besar (`rounded-[24px]` - `rounded-[32px]`) yang responsif di komputer maupun ponsel.
 
-### 7. 📊 Transparansi AI & Cetak Laporan PDF
-Menampilkan tabel rincian *breakdown* nilai keanggotaan $\alpha$ (*Ringan, Sedang, Berat*) dan skor COG untuk ke-6 penyakit sekaligus, serta dilengkapi fitur cetak laporan diagnosis siap pakai.
+### 7. 📊 Transparansi AI & Pemisahan Rincian
+Menyajikan antarmuka hasil diagnosis yang bersih dan fokus pada tindakan. Untuk transparansi algoritma, tersedia halaman khusus **Rincian Diagnosis** yang menampilkan tabel *breakdown* nilai keanggotaan $\alpha$, skor COG untuk seluruh penyakit, serta riwayat lengkap input gejala pengguna.
 
 ---
 
