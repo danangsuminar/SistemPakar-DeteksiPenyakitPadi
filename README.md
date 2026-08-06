@@ -13,7 +13,7 @@
 ## ✨ Keunggulan & Fitur Utama
 
 ### 1. 🔬 Algoritma Presisi Logika Fuzzy Mamdani Dinamis
-Sistem tidak sekadar mencocokkan gejala secara kaku, melainkan melakukan kalkulasi matematis derajat keparahan pada setiap petakan sawah. Memanfaatkan arsitektur **Dynamic Rule Base** (*Data-Driven Engine*), sistem tidak lagi menggunakan aturan *hard-code* sehingga penambahan penyakit dan gejala baru dapat langsung dikenali. Kalkulasi berjalan melalui 4 tahap:
+Memanfaatkan arsitektur **Dynamic Rule Base** (*Data-Driven Engine*), sehingga penambahan penyakit dan gejala baru dapat langsung dikenali. Kalkulasi berjalan melalui 4 tahap:
 - **Fuzzifikasi:** Pemetaan input gejala kualitatif (*Tidak Ada* `0`, *Ringan* `25`, *Sedang* `50`, *Berat* `85`) ke dalam kurva keanggotaan trapesium & segitiga.
 - **Basis Aturan Dinamis:** Evaluasi secara dinamis antara relasi Penyakit dan Gejala dari database menggunakan operator logika `MIN` ($\wedge$).
 - **Agregasi Output:** Penggabungan area fuzzy per penyakit menggunakan operator `MAX` ($\vee$).
@@ -28,13 +28,13 @@ Sistem tidak sekadar mencocokkan gejala secara kaku, melainkan melakukan kalkula
 6. **Fusarium / Busuk Bakal Malai / Bakanae (`P06`)** (*Fusarium moniliforme*)
 
 ### 3. 🩺 Gejala Klinis & Rekomendasi Penanganan
-Menampilkan anjuran tindakan medis maupun kultur teknis sesuai penyakit yang terdeteksi (seperti aplikasi Bakterisida, Fungisida Metil Tiofanat, hingga Pola Tanam Jajar Legowo dan Manajemen Drainase Air).
+Menampilkan anjuran penanganan sesuai penyakit yang terdeteksi (seperti aplikasi Bakterisida, Fungisida Metil Tiofanat, hingga Pola Tanam Jajar Legowo dan Manajemen Drainase Air).
 
 ### 4. 👤 Konsultasi Cepat & Manajemen Riwayat Terpadu
 Pengguna dapat langsung mendiagnosa sebagai **Petani Tamu (Guest)** atau memilih **Nama Petani** dari daftar otomatis (tanpa proses registrasi rumit). Seluruh rekam jejak konsultasi disimpan dengan rapi dan dilengkapi fitur untuk **menghapus riwayat (secara individual maupun massal)**.
 
 ### 5. 🛡️ Validasi Gejala Ketat (*Strict Inference & Rollback*)
-Sistem pakar menggunakan evaluasi logika `AND` yang ketat pada himpunan gejala. Jika pengguna memasukkan gejala acak yang tidak memenuhi prasyarat kombinasi penyakit, sistem akan otomatis membatalkan proses (*rollback*) dan memunculkan notifikasi error edukatif. Sebaliknya, jika tidak ada gejala yang dipilih, sistem menyimpulkan tanaman dalam keadaan "Sehat".
+Sistem pakar menggunakan evaluasi logika `AND` yang ketat pada himpunan gejala. Jika pengguna memasukkan gejala acak yang tidak memenuhi prasyarat kombinasi penyakit, sistem akan otomatis membatalkan proses (*rollback*) dan memunculkan notifikasi error. Sebaliknya, jika tidak ada gejala yang dipilih, sistem menyimpulkan tanaman dalam keadaan "Sehat".
 
 ### 6. 🎨 Desain Modern (*Wise Design System*)
 Antarmuka berdesain *magazine-style* bernuansa hijau lime `#9fe870`, dark slate `#0e0f0c`, dan kartu berborder-radius besar (`rounded-[24px]` - `rounded-[32px]`) yang responsif di komputer maupun ponsel.
