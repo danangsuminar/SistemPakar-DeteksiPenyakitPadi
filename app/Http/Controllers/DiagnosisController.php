@@ -118,10 +118,20 @@ class DiagnosisController extends Controller
     {
         $diagnosis = Diagnosis::with(['penyakit.obats', 'riwayat.petani'])->findOrFail($id);
 
+        return view('diagnosis.result', compact('diagnosis'));
+    }
+
+    /**
+     * Menampilkan Halaman Rincian Diagnosis (Fuzzy Breakdown, Gejala, dll)
+     */
+    public function details($id)
+    {
+        $diagnosis = Diagnosis::with(['penyakit.obats', 'riwayat.petani'])->findOrFail($id);
+
         // Hitung ulang detail fuzzy untuk ditampilkan di tabel breakdown
         $resultDetail = $this->fuzzyService->diagnose($diagnosis->data_gejala ?? []);
 
-        return view('diagnosis.result', compact('diagnosis', 'resultDetail'));
+        return view('diagnosis.details', compact('diagnosis', 'resultDetail'));
     }
 
     /**
