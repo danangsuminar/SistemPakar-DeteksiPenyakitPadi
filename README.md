@@ -1,79 +1,84 @@
 # Sistem Pakar Deteksi Penyakit Padi (Fuzzy Mamdani)
 
-[![Laravel 12](https://img.shields.io/badge/Laravel-12.x-FF2D20?style=flat-square&logo=laravel&logoColor=white)](https://laravel.com)
-[![PHP 8.5](https://img.shields.io/badge/PHP-8.5+-777BB4?style=flat-square&logo=php&logoColor=white)](https://php.net)
+[![Laravel 13](https://img.shields.io/badge/Laravel-13.x-FF2D20?style=flat-square&logo=laravel&logoColor=white)](https://laravel.com)
+[![PHP 8.3+](https://img.shields.io/badge/PHP-8.3+-777BB4?style=flat-square&logo=php&logoColor=white)](https://php.net)
 [![MySQL](https://img.shields.io/badge/MySQL-Database-4479A1?style=flat-square&logo=mysql&logoColor=white)](https://www.mysql.com)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4.0-38B2AC?style=flat-square&logo=tailwind-css&logoColor=white)](https://tailwindcss.com)
-[![Fuzzy Mamdani](https://img.shields.io/badge/AI_Engine-Fuzzy_Mamdani-9fe870?style=flat-square&labelColor=0e0f0c)](docs/Dokumentasi_Algoritma_Fuzzy_Mamdani.md)
+[![Fuzzy Mamdani](https://img.shields.io/badge/AI_Engine-Fuzzy_Mamdani-9fe870?style=flat-square&labelColor=0e0f0c)](docs/fuzzy_documentation.md)
 
-**Sistem Pakar Deteksi Penyakit Padi** adalah aplikasi web sistem pakar (*expert system*) cerdas berbantuan kecerdasan buatan berbasis **Logika Fuzzy Metode Mamdani (*Max-Min Inference*)** untuk mendeteksi dini penyakit yang menyerang tanaman padi dan memberikan rekomendasi penanganan akurat bagi petani Indonesia.
+**Sistem Pakar Deteksi Penyakit Padi (PadiCheck AI)** adalah aplikasi web sistem pakar (*expert system*) berbasis **Logika Fuzzy Metode Mamdani (*Max-Min Inference*)** untuk mendeteksi dini penyakit tanaman padi dan memberikan rekomendasi penanganan yang tepat bagi petani.
 
 ---
 
 ## ✨ Keunggulan & Fitur Utama
 
-### 1. 🔬 Algoritma Presisi Logika Fuzzy Mamdani Dinamis
-Memanfaatkan arsitektur **Dynamic Rule Base** (*Data-Driven Engine*), sehingga penambahan penyakit dan gejala baru dapat langsung dikenali. Kalkulasi berjalan melalui 4 tahap:
-- **Fuzzifikasi:** Pemetaan input gejala kualitatif (*Tidak Ada* `0`, *Ringan* `25`, *Sedang* `50`, *Berat* `85`) ke dalam kurva keanggotaan trapesium & segitiga.
-- **Basis Aturan Dinamis:** Evaluasi secara dinamis antara relasi Penyakit dan Gejala dari database menggunakan operator logika `MIN` ($\wedge$).
-- **Agregasi Output:** Penggabungan area fuzzy per penyakit menggunakan operator `MAX` ($\vee$).
-- **Defuzzifikasi (*Center of Gravity / COG*):** Perhitungan titik pusat massa pada sampel diskrit $z = [35, 40, 45, 50, 55, 60, 70, 80]$ untuk menghasilkan skor persentase kepastian diagnosis (`0.0% - 100.0%`).
+### 1. 🔬 Algoritma Logika Fuzzy Mamdani Dinamis
+Memanfaatkan arsitektur **Dynamic Rule Base** (*Data-Driven Engine*) berbasis relasi tabel `gejala_penyakit` di database. Kalkulasi berjalan melalui 4 tahap:
+- **Fuzzifikasi:** Pemetaan input gejala kualitatif (*Tidak ada gejala* `0`, *Ringan* `25`, *Sedang* `50`, *Berat* `85`) ke dalam kurva keanggotaan segitiga (`Ringan`, `Sedang`) dan bahu kanan (`Berat`).
+- **Evaluasi Aturan Dinamis:** Evaluasi relasi Penyakit dan Gejala dari basis data menggunakan operator logika `MIN` ($\wedge$) secara ketat per kategori intensitas.
+- **Agregasi & Defuzzifikasi (*Center of Gravity / COG*):** Penggabungan area terpotong (*clipped membership*) menggunakan operator `MAX` ($\vee$) dan perhitungan titik pusat massa pada 8 sampel diskrit $z = [35, 40, 45, 50, 55, 60, 70, 80]$ untuk menghasilkan skor persentase kepastian (`0.0% - 100.0%`).
 
-### 2. 🌾 6 Target Penyakit Utama Padi (Dapat Ditambah)
-1. **Hawar Daun Bakteri / Kresek (`P01`)** (*Xanthomonas oryzae pv. oryzae*)
-2. **Blas / Rice Blast (`P02`)** (*Pyricularia oryzae*)
-3. **Bercak Daun Coklat / Brown Spot (`P03`)** (*Bipolaris oryzae*)
-4. **Tungro (`P04`)** (*RTBV / RTSV via vektor Wereng Hijau*)
-5. **Hawar Pelepah Daun / Sheath Blight (`P05`)** (*Rhizoctonia solani*)
-6. **Fusarium / Busuk Bakal Malai / Bakanae (`P06`)** (*Fusarium moniliforme*)
+### 2. 🌾 6 Target Penyakit Utama Padi
+1. **Hawar Daun Bakteri / Kresek (`P01`)** — *Xanthomonas oryzae pv. oryzae* (`G01`, `G02`)
+2. **Blas / Rice Blast (`P02`)** — *Pyricularia oryzae* (`G03`, `G04`)
+3. **Bercak Daun Coklat / Brown Spot (`P03`)** — *Bipolaris oryzae* (`G05`, `G06`)
+4. **Tungro (`P04`)** — Virus kompleks RTBV/RTSV via wereng hijau (`G07`, `G10`)
+5. **Hawar Pelepah Daun / Sheath Blight (`P05`)** — *Rhizoctonia solani* (`G08`, `G09`)
+6. **Fusarium / Busuk Bakal Malai / Bakanae (`P06`)** — *Fusarium moniliforme* (`G11`, `G12`, `G13`)
 
-### 3. 🩺 Gejala Klinis & Rekomendasi Penanganan
-Menampilkan anjuran penanganan sesuai penyakit yang terdeteksi (seperti aplikasi Bakterisida, Fungisida Metil Tiofanat, hingga Pola Tanam Jajar Legowo dan Manajemen Drainase Air).
+### 3. 🩺 Rekomendasi Penanganan & Cetak Laporan
+Menampilkan rekomendasi penanganan spesifik sesuai penyakit terdeteksi (seperti Bakterisida, Agens Hayati *Corynebacterium*, Fungisida spesifik/umum, Insektisida vektor, Manajemen Drainase Air, Pola Tanam Jajar Legowo, hingga Perlakuan Benih), dilengkapi tombol **Cetak / Simpan Laporan PDF** (`window.print()`).
 
 ### 4. 👤 Konsultasi Cepat & Manajemen Riwayat Terpadu
-Pengguna dapat langsung mendiagnosa sebagai **Petani Tamu (Guest)** atau memilih **Nama Petani** dari daftar otomatis (tanpa proses registrasi rumit). Seluruh rekam jejak konsultasi disimpan dengan rapi dan dilengkapi fitur untuk **menghapus riwayat (secara individual maupun massal)**.
+Pengguna dapat langsung berkonsultasi sebagai **Petani Tamu (Guest)** atau mengisi/memilih **Nama Petani** dengan fitur autocomplete (`<datalist>`) tanpa registrasi rumit. Seluruh riwayat konsultasi tersimpan dengan paginasi (15 data per halaman) serta opsi **hapus riwayat satuan maupun hapus semua**.
 
-### 5. 🛡️ Validasi Gejala Ketat (*Strict Inference & Rollback*)
-Sistem pakar menggunakan evaluasi logika `AND` yang ketat pada himpunan gejala. Jika pengguna memasukkan gejala acak yang tidak memenuhi prasyarat kombinasi penyakit, sistem akan otomatis membatalkan proses (*rollback*) dan memunculkan notifikasi error. Sebaliknya, jika tidak ada gejala yang dipilih, sistem menyimpulkan tanaman dalam keadaan "Sehat".
+### 5. 🛡️ Validasi Gejala Ketat
+Jika seluruh gejala diisi *Tidak ada gejala*, sistem menyimpulkan **"Tanaman Sehat / Tidak Terdeteksi Penyakit"**. Namun jika pengguna memilih gejala tetapi kombinasinya tidak merujuk pada penyakit mana pun, sistem menolak penyimpanan dan menampilkan notifikasi error validasi agar pengguna mengisi ulang gejala.
 
-### 6. 🎨 Desain Modern (*Wise Design System*)
-Antarmuka berdesain *magazine-style* bernuansa hijau lime `#9fe870`, dark slate `#0e0f0c`, dan kartu berborder-radius besar (`rounded-[24px]` - `rounded-[32px]`) yang responsif di komputer maupun ponsel.
+### 6. 🎨 Antarmuka Modern (*Wise Design System*)
+Menggunakan pendekatan **Server-Side Rendering (SSR)** berbasis **Laravel Blade** dan **Tailwind CSS v4** (dengan fallback CDN jika build Vite belum dijalankan), berpalet hijau lime `#9fe870`, dark `#0e0f0c`, dan sage canvas `#e8ebe6`.
 
-### 7. 📊 Transparansi AI & Pemisahan Rincian
-Menyajikan antarmuka hasil diagnosis yang bersih dan fokus pada tindakan. Untuk transparansi algoritma, tersedia halaman khusus **Rincian Diagnosis** yang menampilkan tabel *breakdown* nilai keanggotaan $\alpha$, skor COG untuk seluruh penyakit, serta riwayat lengkap input gejala pengguna.
+### 7. 📊 Transparansi AI pada Halaman Rincian Diagnosis
+Halaman hasil utama difokuskan pada diagnosis dan rekomendasi obat, sementara transparansi algoritma tersedia di halaman terpisah **Rincian Diagnosis** (`/diagnosis/hasil/{id}/rincian`) yang menampilkan skor Crisp COG, tabel *breakdown* nilai $\alpha$ (`Ringan`, `Sedang`, `Berat`) untuk semua 6 penyakit, serta log lengkap 13 input gejala pengguna.
 
 ---
 
-## 🛠️ Persyaratan Sistem
+## 🛠️ Tech Stack & Persyaratan Sistem
 
-- **PHP:** Versi 8.2 atau lebih baru (Diuji pada PHP 8.5+)
-- **Composer:** Versi 2.x
-- **Node.js & npm:** Versi 18.x atau lebih baru
-- **Database Server:** MySQL 8.0+ atau MariaDB 10.4+ (misalnya via XAMPP)
+- **Backend:** Laravel `^13.8` (PHP `^8.3`)
+- **Frontend:** Laravel Blade, Tailwind CSS `^4.0`, Vite `^8.0` (`laravel-vite-plugin`), Vanilla JavaScript
+- **Database:** MySQL (konfigurasi aktif `.env`), dengan SQLite sebagai default fallback dan SQLite `:memory:` untuk pengujian PHPUnit
+- **Prasyarat Lokal:**
+  - PHP `>= 8.3`
+  - Composer `2.x`
+  - Node.js & npm (untuk kompilasi aset Vite & Tailwind CSS v4)
+  - MySQL / MariaDB (misalnya via XAMPP/Laragon) atau SQLite
 
 ---
 
 ## 🚀 Panduan Instalasi & Pengoperasian
 
-### Step 1: Kloning Repositori
+### Opsi 1: Instalasi Langkah demi Langkah
+
+#### 1. Kloning Repositori
 ```bash
-git clone https://github.com/username/deteksi-penyakit-padi.git
+git clone <url-repositori>
 cd deteksi-penyakit-padi
 ```
 
-### Step 2: Install Dependensi
+#### 2. Install Dependensi
 ```bash
 composer install
 npm install
 ```
 
-### Step 3: Konfigurasi Environment (`.env`)
-Salin berkas contoh `.env` lalu buat kunci aplikasi:
+#### 3. Konfigurasi Environment (`.env`)
+Salin `.env.example` menjadi `.env`, lalu buat application key:
 ```bash
 copy .env.example .env
 php artisan key:generate
 ```
-Atur koneksi database MySQL pada berkas `.env` Anda:
+Atur koneksi database MySQL pada berkas `.env`:
 ```ini
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
@@ -83,44 +88,51 @@ DB_USERNAME=root
 DB_PASSWORD=
 ```
 
-### Step 4: Migrasi & Seeder Basis Pengetahuan Pakar
-Buat database `deteksi_penyakit_padi` di phpMyAdmin/MySQL Anda, lalu jalankan perintah:
+#### 4. Migrasi & Seeding Basis Pengetahuan
+Pastikan database `deteksi_penyakit_padi` sudah dibuat di MySQL, lalu jalankan:
 ```bash
 php artisan migrate:fresh --seed
 ```
-*(Perintah ini akan membuat skema database lengkap dan mengisinya dengan 6 penyakit, 13 gejala, 8 obat, dan mapping relasinya).*
+*(Membuat seluruh skema tabel dan mengisi 6 penyakit, 13 gejala, 8 obat, serta tabel relasi `gejala_penyakit` dan `penyakit_obat`.)*
 
-### Step 5: Kompilasi Aset Frontend (Tailwind CSS v4)
+#### 5. Kompilasi Aset Frontend
 ```bash
 npm run build
-# Jika menggunakan PowerShell Windows dan terjadi kendala policy, gunakan: npm.cmd run build
+# Untuk pengembangan dengan Hot Module Replacement (HMR):
+npm run dev
 ```
 
-### Step 6: Jalankan Server Lokal Laravel
+#### 6. Jalankan Server Aplikasi
 ```bash
 php artisan serve
 ```
-🌐 Buka peramban web dan akses: **`http://localhost:8000`**
+Buka peramban dan akses **`http://127.0.0.1:8000`**.
+
+### Opsi 2: Script Cepat via Composer
+Proyek juga menyediakan script bawaan pada [`composer.json`](composer.json):
+```bash
+# Setup awal (install dependensi, .env, key, migrate, build aset)
+composer setup
+
+# Menjalankan server Laravel, queue listener, log Pail, dan Vite dev server bersamaan
+composer dev
+```
 
 ---
 
-## 🧪 Pengujian Otomatis (*Automated Testing*)
+## 🧪 Pengujian Otomatis
 
-Sistem telah dilengkapi dengan automated unit & feature test menggunakan **PHPUnit** untuk memverifikasi akurasi matematis Fuzzy Mamdani dan alur web secara keseluruhan:
+Pengujian menggunakan **PHPUnit `^12.5`** dengan database terisolasi **SQLite `:memory:`** (dikonfigurasi di [`phpunit.xml`](phpunit.xml)):
 
 ```bash
+composer test
+# atau
 php artisan test
 ```
 
-*Output pengujian:*
-```text
-PASS  Tests\Feature\DiagnosisControllerTest
-PASS  Tests\Feature\ExampleTest
-PASS  Tests\Feature\FuzzyServiceTest
-
-Tests:    10 passed (40 assertions)
-Duration: ~2.2s
-```
+Suite pengujian berada di:
+- [`tests/Feature/FuzzyServiceTest.php`](tests/Feature/FuzzyServiceTest.php) — pengujian pemetaan nilai crisp, kurva fuzzifikasi, dan inferensi diagnosis.
+- [`tests/Feature/DiagnosisControllerTest.php`](tests/Feature/DiagnosisControllerTest.php) — pengujian alur endpoint beranda, form, simpan diagnosis, hasil, dan riwayat.
 
 ---
 
@@ -130,40 +142,56 @@ Duration: ~2.2s
 deteksi-penyakit-padi/
 ├── app/
 │   ├── Http/Controllers/
-│   │   └── DiagnosisController.php   # Controller alur form, hitung fuzzy, hasil, & riwayat
+│   │   └── DiagnosisController.php       # Controller beranda, form, proses fuzzy, hasil, rincian, & riwayat
 │   ├── Models/
-│   │   ├── Penyakit.php, Gejala.php, Obat.php, Diagnosis.php, RiwayatDiagnosis.php
+│   │   ├── Diagnosis.php                 # Model hasil diagnosis & JSON data_gejala
+│   │   ├── Gejala.php                    # Model 13 gejala klinis
+│   │   ├── Obat.php                      # Model 8 rekomendasi penanganan/obat
+│   │   ├── Penyakit.php                  # Model 6 penyakit padi
+│   │   ├── RiwayatDiagnosis.php          # Model riwayat konsultasi
+│   │   └── User.php                      # Model profil petani
 │   └── Services/
-│       └── FuzzyService.php          # Core Engine AI Logika Fuzzy Mamdani (4 Tahapan)
+│       └── FuzzyService.php              # Core Engine Logika Fuzzy Mamdani (Max-Min + COG)
 ├── database/
-│   ├── migrations/                   # Skema tabel relasional
+│   ├── migrations/                       # Skema tabel relasional & infrastruktur Laravel
 │   └── seeders/
-│       └── DatabaseSeeder.php        # Injeksi katalog penyakit P01-P06 & gejala G01-G13
+│       └── DatabaseSeeder.php            # Seeder 6 penyakit, 13 gejala, 8 obat & pivot relasi
 ├── docs/
-│   └── Dokumentasi_Algoritma_Fuzzy_Mamdani.md # Dokumentasi ilmiah & matematis algoritma
+│   ├── frontend_documentation.md         # Dokumentasi lengkap alur frontend (Blade, Tailwind, JS)
+│   ├── backend_documentation.md          # Dokumentasi lengkap alur backend (Routing, Controller, ORM)
+│   ├── database_documentation.md         # Dokumentasi skema database, ERD, kamus data, & query lifecycle
+│   └── fuzzy_documentation.md            # Dokumentasi matematis & alur aktual Fuzzy Mamdani
 ├── resources/
-│   ├── css/app.css                   # Konfigurasi Tailwind CSS v4 & Wise Design tokens
+│   ├── css/app.css                       # Entry Tailwind CSS v4 & token desain
+│   ├── js/app.js                         # Entry JS Vite
 │   └── views/
-│       ├── layouts/app.blade.php     # Layout utama bergaya Wise dengan Navbar & Footer
-│       ├── home.blade.php            # Landing Page modern
+│       ├── layouts/app.blade.php         # Master layout (navbar, flash alert, footer)
+│       ├── home.blade.php                # Halaman beranda
 │       └── diagnosis/
-│           ├── form.blade.php        # Form interaktif dengan segmented pills
-│           ├── result.blade.php      # Halaman hasil, rekomendasi obat, & breakdown fuzzy
-│           └── history.blade.php     # Halaman riwayat & laporan konsultasi
-└── tests/Feature/                    # Automated testing suite
+│           ├── form.blade.php            # Form konsultasi identitas & 13 gejala
+│           ├── result.blade.php          # Halaman hasil utama & rekomendasi obat
+│           ├── details.blade.php         # Halaman rincian skor COG, breakdown fuzzy, & log gejala
+│           └── history.blade.php         # Halaman daftar riwayat & hapus data
+├── routes/
+│   └── web.php                           # Definisi seluruh rute aplikasi
+└── tests/Feature/                        # Suite pengujian PHPUnit
 ```
 
 ---
 
-## 📚 Dokumentasi Ilmiah Algoritma
+## 📚 Dokumentasi Teknis Lengkap
 
-Untuk mempelajari detail penjelasan matematis, fungsi keanggotaan trapesium/segitiga, tabel 18 basis pengetahuan pakar (`R01 - R18`), serta pembuktian rumus *Center of Gravity*, silakan baca dokumentasi resmi pada folder `docs`:
+Seluruh alur sistem telah didokumentasikan secara terpisah pada direktori `docs/`:
 
-👉 **[docs/Dokumentasi_Algoritma_Fuzzy_Mamdani.md](docs/Dokumentasi_Algoritma_Fuzzy_Mamdani.md)**
+| Dokumen | Cakupan Pembahasan |
+| :--- | :--- |
+| **[`docs/frontend_documentation.md`](docs/frontend_documentation.md)** | Arsitektur SSR Blade, alur navigasi tiap halaman, interaksi JavaScript, sistem desain, dan alur build Vite + Tailwind CSS v4. |
+| **[`docs/backend_documentation.md`](docs/backend_documentation.md)** | Siklus request HTTP, peta endpoint, alur 8 method `DiagnosisController`, integrasi `FuzzyService`, dan Eloquent ORM. |
+| **[`docs/database_documentation.md`](docs/database_documentation.md)** | Konfigurasi MySQL & SQLite, urutan migrasi, ERD, kamus data lengkap, *seeding*, serta *query lifecycle* per fitur. |
+| **[`docs/fuzzy_documentation.md`](docs/fuzzy_documentation.md)** | Rumus matematis Fuzzifikasi, Dynamic Rule Base (`gejala_penyakit`), Defuzzifikasi COG (8 titik sampel), contoh perhitungan numerik, dan katalog basis pengetahuan. |
 
 ---
 
-## 🌾 Lisensi & Dedikasi
+## 🌾 Dedikasi
 
-Dikembangkan untuk mendukung digitalisasi pertanian dan ketahanan pangan Indonesia.  
-Dibuat dengan ♥ menggunakan **Laravel 12** dan **Logika Fuzzy Mamdani**.
+Dikembangkan untuk mendukung digitalisasi pertanian dan ketahanan pangan Indonesia menggunakan **Laravel 13** dan **Logika Fuzzy Mamdani**.
