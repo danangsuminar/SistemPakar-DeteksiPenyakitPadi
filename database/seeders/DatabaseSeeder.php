@@ -157,5 +157,28 @@ class DatabaseSeeder extends Seeder
                 $penyakit->gejalas()->sync($gejalaIds);
             }
         }
+
+        // 6. Seed Default RBAC Accounts (Admin / Pakar & Developer)
+        User::updateOrCreate(
+            ['username' => 'admin'],
+            [
+                'role' => 'admin',
+                'nama' => 'Pakar Pertanian',
+                'name' => 'Pakar Pertanian',
+                'email' => 'admin@padicheck.lokal',
+                'password' => 'admin123',
+            ]
+        );
+
+        User::updateOrCreate(
+            ['username' => 'developer'],
+            [
+                'role' => 'developer',
+                'nama' => 'Developer Sistem',
+                'name' => 'Developer Sistem',
+                'email' => 'developer@padicheck.lokal',
+                'password' => 'developer123',
+            ]
+        );
     }
 }

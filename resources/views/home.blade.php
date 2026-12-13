@@ -30,22 +30,6 @@
                     <span>Lihat Riwayat & Laporan</span>
                 </a>
             </div>
-
-            <!-- Stats/Mini Badges -->
-            <div class="pt-8 grid grid-cols-3 gap-4 border-t border-white/10 max-w-xl">
-                <div>
-                    <span class="font-display font-extrabold text-2xl sm:text-3xl text-[#9fe870] block">6</span>
-                    <span class="text-xs text-gray-400">Kelas Penyakit Utama</span>
-                </div>
-                <div>
-                    <span class="font-display font-extrabold text-2xl sm:text-3xl text-[#9fe870] block">13</span>
-                    <span class="text-xs text-gray-400">Indikator Gejala Klinis</span>
-                </div>
-                <div>
-                    <span class="font-display font-extrabold text-2xl sm:text-3xl text-[#9fe870] block">18</span>
-                    <span class="text-xs text-gray-400">Rule Base Mamdani</span>
-                </div>
-            </div>
         </div>
     </div>
 
@@ -104,73 +88,6 @@
                 </div>
                 <div class="mt-6 pt-4 border-t border-gray-100 flex items-center gap-2 text-xs font-semibold text-gray-400">
                     <span>Akurasi & Tindakan Nyata</span>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- 6 Penyakit Target -->
-    <div class="space-y-8">
-        <div class="text-center max-w-2xl mx-auto space-y-3">
-            <span class="text-[#0e0f0c] font-display font-bold text-xs uppercase tracking-widest bg-[#9fe870] px-3 py-1 rounded-full">Katalog Penyakit</span>
-            <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-[#0e0f0c]">6 Target Penyakit Terdeteksi</h2>
-            <p class="text-gray-600 text-sm">
-                Kenali karakteristik utama penyakit padi.
-            </p>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 sm:grid-cols-3 gap-6">
-            <!-- P01 -->
-            <div class="bg-white p-6 rounded-[24px] border border-gray-200/60 hover:border-[#9fe870] transition-colors shadow-sm flex items-start gap-4">
-                <div class="w-12 h-12 rounded-2xl bg-[#0e0f0c] text-white font-display font-bold flex items-center justify-center shrink-0">P01</div>
-                <div>
-                    <h4 class="font-display font-bold text-lg text-[#0e0f0c]">Hawar Daun Bakteri (Kresek)</h4>
-                    <p class="text-xs text-gray-500 mt-1 leading-relaxed">Infeksi bakteri Xanthomonas oryzae yang menyebabkan daun mengering dari tepi ke ujung daun dengan cairan keputihan.</p>
-                </div>
-            </div>
-
-            <!-- P02 -->
-            <div class="bg-white p-6 rounded-[24px] border border-gray-200/60 hover:border-[#9fe870] transition-colors shadow-sm flex items-start gap-4">
-                <div class="w-12 h-12 rounded-2xl bg-[#0e0f0c] text-white font-display font-bold flex items-center justify-center shrink-0">P02</div>
-                <div>
-                    <h4 class="font-display font-bold text-lg text-[#0e0f0c]">Blas (Rice Blast)</h4>
-                    <p class="text-xs text-gray-500 mt-1 leading-relaxed">Jamur Pyricularia oryzae yang menyerang daun dengan bercak belah ketupat abu-abu dan membusukkan leher malai bulir.</p>
-                </div>
-            </div>
-
-            <!-- P03 -->
-            <div class="bg-white p-6 rounded-[24px] border border-gray-200/60 hover:border-[#9fe870] transition-colors shadow-sm flex items-start gap-4">
-                <div class="w-12 h-12 rounded-2xl bg-[#0e0f0c] text-white font-display font-bold flex items-center justify-center shrink-0">P03</div>
-                <div>
-                    <h4 class="font-display font-bold text-lg text-[#0e0f0c]">Bercak Daun Coklat (Brown Spot)</h4>
-                    <p class="text-xs text-gray-500 mt-1 leading-relaxed">Infeksi jamur Bipolaris oryzae pada kondisi hara tanah kurang yang memunculkan bercak coklat oval pada daun dan bulir.</p>
-                </div>
-            </div>
-
-            <!-- P04 -->
-            <div class="bg-white p-6 rounded-[24px] border border-gray-200/60 hover:border-[#9fe870] transition-colors shadow-sm flex items-start gap-4">
-                <div class="w-12 h-12 rounded-2xl bg-[#0e0f0c] text-white font-display font-bold flex items-center justify-center shrink-0">P04</div>
-                <div>
-                    <h4 class="font-display font-bold text-lg text-[#0e0f0c]">Tungro</h4>
-                    <p class="text-xs text-gray-500 mt-1 leading-relaxed">Penyakit virus kompleks oleh vektor wereng hijau yang membuat tanaman kerdil dan daun berubah kuning sampai jingga.</p>
-                </div>
-            </div>
-
-            <!-- P05 -->
-            <div class="bg-white p-6 rounded-[24px] border border-gray-200/60 hover:border-[#9fe870] transition-colors shadow-sm flex items-start gap-4">
-                <div class="w-12 h-12 rounded-2xl bg-[#0e0f0c] text-white font-display font-bold flex items-center justify-center shrink-0">P05</div>
-                <div>
-                    <h4 class="font-display font-bold text-lg text-[#0e0f0c]">Hawar Pelepah Daun (Sheath Blight)</h4>
-                    <p class="text-xs text-gray-500 mt-1 leading-relaxed">Jamur Rhizoctonia solani yang menimbulkan bercak elips putih keabu-abuan pada pelepah bagian dekat permukaan air.</p>
-                </div>
-            </div>
-
-            <!-- P06 -->
-            <div class="bg-white p-6 rounded-[24px] border border-gray-200/60 hover:border-[#9fe870] transition-colors shadow-sm flex items-start gap-4">
-                <div class="w-12 h-12 rounded-2xl bg-[#0e0f0c] text-white font-display font-bold flex items-center justify-center shrink-0">P06</div>
-                <div>
-                    <h4 class="font-display font-bold text-lg text-[#0e0f0c]">Fusarium / Busuk Bakal Malai (Bakanae)</h4>
-                    <p class="text-xs text-gray-500 mt-1 leading-relaxed">Jamur Fusarium moniliforme yang mengakibatkan busuk pangkal batang, akar coklat berbau busuk, dan bulir padi hampa.</p>
                 </div>
             </div>
         </div>

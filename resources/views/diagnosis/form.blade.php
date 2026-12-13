@@ -4,7 +4,7 @@
 
 @section('content')
 @php
-    $previousFarmers = \App\Models\User::orderBy('nama')->pluck('nama')->unique();
+    $previousFarmers = \App\Models\User::where('role', 'petani')->orderBy('nama')->pluck('nama')->unique();
 @endphp
 
 <div class="max-w-4xl mx-auto space-y-10">

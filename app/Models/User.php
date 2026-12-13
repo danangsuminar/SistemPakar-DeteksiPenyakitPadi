@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['username', 'nama', 'name', 'email', 'alamat', 'password'])]
+#[Fillable(['username', 'role', 'nama', 'name', 'email', 'alamat', 'password'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -33,5 +33,25 @@ class User extends Authenticatable
     public function riwayatDiagnoses()
     {
         return $this->hasMany(RiwayatDiagnosis::class, 'id_petani');
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === 'admin';
+    }
+
+    public function isDeveloper(): bool
+    {
+        return $this->role === 'developer';
+    }
+
+    public function canManageKnowledgeBase(): bool
+    {
+        return in_array($this->role, ['admin', 'developer'], true);
+    }
+
+    public function canDeleteHistory(): bool
+    {
+        return $this->role === 'developer';
     }
 }

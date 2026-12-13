@@ -89,10 +89,11 @@ class DiagnosisController extends Controller
                 $user = User::firstOrCreate([
                     'username' => $slugName,
                 ], [
+                    'role' => 'petani',
                     'nama' => $cleanName,
                     'name' => $cleanName,
                     'email' => $slugName . '-' . rand(100, 999) . '@petani.lokal',
-                    'password' => bcrypt('password123'),
+                    'password' => null,
                 ]);
                 $userId = $user->id;
             }

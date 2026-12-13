@@ -61,11 +61,31 @@
 
             <nav class="hidden md:flex items-center gap-8 font-medium text-sm">
                 <a href="{{ route('home') }}" class="hover:text-[#9fe870] transition-colors {{ request()->routeIs('home') ? 'text-[#9fe870] font-semibold' : 'text-gray-300' }}">Beranda</a>
-                <a href="{{ route('diagnosis.form') }}" class="hover:text-[#9fe870] transition-colors {{ request()->routeIs('diagnosis.*') ? 'text-[#9fe870] font-semibold' : 'text-gray-300' }}">Diagnosis Penyakit</a>
+                <a href="{{ route('diagnosis.form') }}" class="hover:text-[#9fe870] transition-colors {{ request()->routeIs('diagnosis.form', 'diagnosis.show', 'diagnosis.details') ? 'text-[#9fe870] font-semibold' : 'text-gray-300' }}">Diagnosis Penyakit</a>
                 <a href="{{ route('diagnosis.history') }}" class="hover:text-[#9fe870] transition-colors {{ request()->routeIs('diagnosis.history') ? 'text-[#9fe870] font-semibold' : 'text-gray-300' }}">Riwayat & Laporan</a>
+                @auth
+                    @if (auth()->user()->canManageKnowledgeBase())
+                        <a href="{{ route('admin.knowledge-base.index') }}" class="hover:text-[#9fe870] transition-colors {{ request()->routeIs('admin.knowledge-base.*') ? 'text-[#9fe870] font-semibold' : 'text-gray-300' }}">Kelola Data</a>
+                    @endif
+                @endauth
             </nav>
 
             <div class="flex items-center gap-3">
+                @auth
+                    <span class="hidden sm:inline-flex items-center px-3 py-1 rounded-full bg-white/10 text-[#9fe870] text-xs font-display font-bold uppercase tracking-wider">
+                        {{ auth()->user()->isDeveloper() ? 'Developer' : 'Admin' }}
+                    </span>
+                    <form action="{{ route('logout') }}" method="POST">
+                        @csrf
+                        <button type="submit" class="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white font-display font-semibold px-4 py-2 rounded-full text-xs sm:text-sm transition-all">
+                            <span>Logout</span>
+                        </button>
+                    </form>
+                @else
+                    <a href="{{ route('login') }}" class="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white font-display font-semibold px-4 py-2 rounded-full text-xs sm:text-sm transition-all">
+                        <span>Login</span>
+                    </a>
+                @endauth
                 <a href="{{ route('diagnosis.form') }}" class="inline-flex items-center gap-2 bg-[#9fe870] hover:bg-[#8ddb5d] text-[#0e0f0c] font-display font-bold px-5 py-2.5 rounded-full text-sm transition-all shadow-md shadow-[#9fe870]/20 hover:shadow-lg hover:shadow-[#9fe870]/30 hover:-translate-y-0.5">
                     <span>Mulai Diagnosis</span>
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
