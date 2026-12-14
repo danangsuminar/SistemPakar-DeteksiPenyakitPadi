@@ -174,11 +174,6 @@ deteksi-penyakit-padi/
 │   ├── migrations/                       # 11 berkas migrasi (skema relasional, RBAC, & infrastruktur)
 │   └── seeders/
 │       └── DatabaseSeeder.php            # Seeder 6 penyakit, 13 gejala, 8 obat, pivot & akun RBAC
-├── docs/
-│   ├── frontend_documentation.md         # Dokumentasi lengkap alur frontend (Blade, Tailwind, JS, RBAC UI)
-│   ├── backend_documentation.md          # Dokumentasi lengkap alur backend (Routing, RBAC, Controller, ORM)
-│   ├── database_documentation.md         # Dokumentasi skema database, ERD, kamus data, & query lifecycle
-│   └── fuzzy_documentation.md            # Dokumentasi matematis & alur aktual Fuzzy Mamdani
 ├── resources/
 │   ├── css/app.css                       # Entry Tailwind CSS v4 & token desain
 │   ├── js/app.js                         # Entry JS Vite
