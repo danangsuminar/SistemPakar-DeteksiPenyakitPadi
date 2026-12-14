@@ -1,6 +1,6 @@
 # Dokumentasi Alur Frontend — Sistem Pakar Deteksi Penyakit Padi (PadiCheck AI)
 
-Dokumen ini menjelaskan secara lengkap arsitektur, alur navigasi, siklus data antara Blade dan Controller, interaktivitas client-side, sistem desain, serta mekanisme build aset yang berjalan pada sisi **frontend** aplikasi `deteksi-penyakit-padi`.
+Dokumen ini menjelaskan secara lengkap arsitektur, alur navigasi, siklus data antara Blade dan Controller, kontrol tampilan berbasis peran (*Role-Based Access Control* / RBAC), interaktivitas client-side, sistem desain, serta mekanisme build aset yang berjalan pada sisi **frontend** aplikasi `deteksi-penyakit-padi`.
 
 ---
 
@@ -21,26 +21,30 @@ Aplikasi ini menggunakan pendekatan **Server-Side Rendering (SSR)** penuh dengan
 ```text
 resources/
 ├── css/
-│   └── app.css                      # Entry Tailwind CSS v4 & token warna (@theme)
+│   └── app.css                          # Entry Tailwind CSS v4 & token warna (@theme)
 ├── js/
-│   └── app.js                       # Entry JS Vite (saat ini masih kosong)
+│   └── app.js                           # Entry JS Vite (saat ini masih kosong)
 └── views/
     ├── layouts/
-    │   └── app.blade.php            # Master layout global (head, navbar, alert, footer)
-    ├── home.blade.php               # Halaman Beranda / Landing Page
-    ├── welcome.blade.php            # Template bawaan Laravel (tidak digunakan di routing)
+    │   └── app.blade.php                # Master layout global (head, navbar RBAC, alert, footer)
+    ├── home.blade.php                   # Halaman Beranda / Landing Page
+    ├── welcome.blade.php                # Template bawaan Laravel (tidak digunakan di routing)
+    ├── auth/
+    │   └── login.blade.php              # Halaman Login Pengelola (Admin / Pakar & Developer)
+    ├── admin/
+    │   └── knowledge-base.blade.php     # Halaman Kelola Basis Pengetahuan (Gejala, Obat, Penyakit)
     └── diagnosis/
-        ├── form.blade.php           # Halaman Form Konsultasi (identitas + 13 gejala)
-        ├── result.blade.php         # Halaman Hasil Diagnosis Utama & Rekomendasi Obat
-        ├── details.blade.php        # Halaman Rincian Skor COG, Tabel Fuzzy & Log Gejala
-        └── history.blade.php        # Halaman Daftar Riwayat Diagnosis & Aksi Hapus
+        ├── form.blade.php               # Halaman Form Konsultasi (identitas + gejala dinamis)
+        ├── result.blade.php             # Halaman Hasil Diagnosis Utama & Rekomendasi Obat
+        ├── details.blade.php            # Halaman Rincian Skor COG, Tabel Fuzzy & Log Gejala
+        └── history.blade.php            # Halaman Daftar Riwayat Diagnosis & Aksi Hapus (Developer)
 ```
 
 ---
 
 ## 2. Peta Routing & Alur Navigasi Pengguna (User Flow)
 
-Seluruh rute frontend didefinisikan di [`routes/web.php`](../routes/web.php) dan ditangani oleh [`App\Http\Controllers\DiagnosisController`](../app/Http/Controllers/DiagnosisController.php).
+Seluruh rute frontend didefinisikan di [`routes/web.php`](../routes/web.php) dan ditangani oleh [`DiagnosisController`](../app/Http/Controllers/DiagnosisController.php), [`AuthController`](../app/Http/Controllers/AuthController.php), dan [`KnowledgeBaseController`](../app/Http/Controllers/KnowledgeBaseController.php).
 
 ### Diagram Alur Lengkap Frontend
 
@@ -48,9 +52,17 @@ Seluruh rute frontend didefinisikan di [`routes/web.php`](../routes/web.php) dan
 flowchart TD
     A["Beranda - GET / (home.blade.php)"] -->|Klik Mulai Diagnosis| B["Form Diagnosis - GET /diagnosis/form (diagnosis/form.blade.php)"]
     A -->|Klik Lihat Riwayat| F["Riwayat Diagnosis - GET /riwayat (diagnosis/history.blade.php)"]
+    A -->|Klik Login di Navbar| L["Login Pengelola - GET /login (auth/login.blade.php)"]
+
+    L -->|Submit POST /login sukses| KB["Kelola Basis Pengetahuan - GET /admin/basis-pengetahuan (admin/knowledge-base.blade.php)"]
+    L -->|Kredensial salah atau role petani| L_ERR["Redirect back + withErrors (Alert Merah)"]
+    L_ERR --> L
+    KB -->|Tambah Gejala / Obat / Penyakit| KB_POST["POST /admin/basis-pengetahuan/..."]
+    KB_POST -->|Redirect + Alert Sukses| KB
+    KB -->|Klik Logout POST /logout| A
 
     B -->|Pilih Guest atau Petani| B1["JS: toggleFarmerInput"]
-    B -->|Pilih 13 Gejala atau Reset| B2["JS: resetSymptoms"]
+    B -->|Pilih Gejala atau Reset| B2["JS: resetSymptoms"]
     B -->|Submit POST /diagnosis/proses| C{"Validasi & Inferensi Fuzzy Mamdani"}
 
     C -->|Validasi gagal / tidak merujuk penyakit| B_ERR["Redirect back + withErrors (Alert Merah)"]
@@ -67,24 +79,31 @@ flowchart TD
 
     F -->|Klik Lihat| D
     F -->|Klik Diagnosis Baru| B
-    F -->|Hapus Satuan + confirm| H1["DELETE /riwayat/id"]
-    F -->|Hapus Semua + confirm| H2["DELETE /riwayat"]
+    F -->|Khusus Developer: Hapus Satuan + confirm| H1["DELETE /riwayat/id"]
+    F -->|Khusus Developer: Hapus Semua + confirm| H2["DELETE /riwayat"]
     H1 -->|Redirect + Alert Sukses| F
     H2 -->|Redirect + Alert Sukses| F
 ```
 
 ### Tabel Pemetaan Route ke View
 
-| Metode | URL | Nama Route | Controller Action | View / Respons |
-| :---: | :--- | :--- | :--- | :--- |
-| `GET` | `/` | `home` | `DiagnosisController@index` | `home.blade.php` |
-| `GET` | `/diagnosis/form` | `diagnosis.form` | `DiagnosisController@create` | `diagnosis.form` |
-| `POST` | `/diagnosis/proses` | `diagnosis.store` | `DiagnosisController@store` | Redirect ke `diagnosis.show` atau `back()` dengan error |
-| `GET` | `/diagnosis/hasil/{id}` | `diagnosis.show` | `DiagnosisController@show` | `diagnosis.result` |
-| `GET` | `/diagnosis/hasil/{id}/rincian` | `diagnosis.details` | `DiagnosisController@details` | `diagnosis.details` |
-| `GET` | `/riwayat` | `diagnosis.history` | `DiagnosisController@history` | `diagnosis.history` |
-| `DELETE` | `/riwayat/{id}` | `diagnosis.destroy` | `DiagnosisController@destroy` | Redirect ke `diagnosis.history` dengan flash `success` |
-| `DELETE` | `/riwayat` | `diagnosis.destroyAll` | `DiagnosisController@destroyAll` | Redirect ke `diagnosis.history` dengan flash `success` |
+| Metode | URL | Nama Route | Hak Akses | Controller Action | View / Respons |
+| :---: | :--- | :--- | :---: | :--- | :--- |
+| `GET` | `/` | `home` | Publik | `DiagnosisController@index` | `home.blade.php` |
+| `GET` | `/diagnosis/form` | `diagnosis.form` | Publik | `DiagnosisController@create` | `diagnosis.form` |
+| `POST` | `/diagnosis/proses` | `diagnosis.store` | Publik | `DiagnosisController@store` | Redirect ke `diagnosis.show` atau `back()` dengan error |
+| `GET` | `/diagnosis/hasil/{id}` | `diagnosis.show` | Publik | `DiagnosisController@show` | `diagnosis.result` |
+| `GET` | `/diagnosis/hasil/{id}/rincian` | `diagnosis.details` | Publik | `DiagnosisController@details` | `diagnosis.details` |
+| `GET` | `/riwayat` | `diagnosis.history` | Publik | `DiagnosisController@history` | `diagnosis.history` |
+| `GET` | `/login` | `login` | `guest` | `AuthController@showLoginForm` | `auth.login` |
+| `POST` | `/login` | `login.submit` | `guest` | `AuthController@login` | Redirect ke `admin.knowledge-base.index` atau `back()` |
+| `POST` | `/logout` | `logout` | `auth` | `AuthController@logout` | Redirect ke `home` dengan flash `success` |
+| `GET` | `/admin/basis-pengetahuan` | `admin.knowledge-base.index` | `admin`, `developer` | `KnowledgeBaseController@index` | `admin.knowledge-base` |
+| `POST` | `/admin/basis-pengetahuan/gejala` | `admin.knowledge-base.gejala.store` | `admin`, `developer` | `KnowledgeBaseController@storeGejala` | Redirect ke `admin.knowledge-base.index` |
+| `POST` | `/admin/basis-pengetahuan/penyakit` | `admin.knowledge-base.penyakit.store` | `admin`, `developer` | `KnowledgeBaseController@storePenyakit` | Redirect ke `admin.knowledge-base.index` |
+| `POST` | `/admin/basis-pengetahuan/obat` | `admin.knowledge-base.obat.store` | `admin`, `developer` | `KnowledgeBaseController@storeObat` | Redirect ke `admin.knowledge-base.index` |
+| `DELETE` | `/riwayat/{id}` | `diagnosis.destroy` | `developer` | `DiagnosisController@destroy` | Redirect ke `diagnosis.history` dengan flash `success` |
+| `DELETE` | `/riwayat` | `diagnosis.destroyAll` | `developer` | `DiagnosisController@destroyAll` | Redirect ke `diagnosis.history` dengan flash `success` |
 
 ---
 
@@ -123,25 +142,29 @@ Tampilan antarmuka mengikuti panduan gaya minimalis bernuansa *Wise* (terdokumen
   - Body teks: `Plus Jakarta Sans`
 - **Bentuk Elemen**: Sudut membulat besar (`rounded-[24px]`, `rounded-[28px]`, `rounded-[32px]`) untuk kartu dan `rounded-full` untuk tombol/badge.
 
-### 3.3 Sticky Navbar & Indikator Rute Aktif
+### 3.3 Sticky Navbar & Kontrol Tampilan RBAC
 
 Header bersifat `sticky top-0 z-50` dengan efek `backdrop-blur-md`:
 - **Logo** (kiri): tautan menuju `route('home')`.
 - **Menu Navigasi** (tengah, tampil pada `md:flex`):
   - `Beranda` — aktif saat `request()->routeIs('home')`
-  - `Diagnosis Penyakit` — aktif saat `request()->routeIs('diagnosis.*')`
+  - `Diagnosis Penyakit` — aktif saat `request()->routeIs('diagnosis.form', 'diagnosis.show', 'diagnosis.details')`
   - `Riwayat & Laporan` — aktif saat `request()->routeIs('diagnosis.history')`
-- **Tombol CTA** (kanan): `Mulai Diagnosis` menuju `route('diagnosis.form')`.
+  - `Kelola Data` — hanya tampil saat `@auth` dan `auth()->user()->canManageKnowledgeBase()`, aktif saat `request()->routeIs('admin.knowledge-base.*')`
+- **Aksi Kanan**:
+  - Saat belum login (`@guest`): menampilkan tombol `Login` menuju `route('login')`.
+  - Saat sudah login (`@auth`): menampilkan badge peran (`Developer` / `Admin`) dan formulir tombol `Logout` (`POST` ke `route('logout')` dengan `@csrf`).
+  - Tombol CTA utama `Mulai Diagnosis` menuju `route('diagnosis.form')`.
 
 ### 3.4 Sistem Notifikasi Global (Flash & Validasi Error)
 
 Tepat di atas `<main>`, layout secara otomatis merender dua jenis banner feedback:
-1. **Alert Sukses (`session('success')`)**: Kartu hitam (`#0e0f0c`) dengan garis kiri hijau (`#9fe870`) dan ikon `✓`. Muncul setelah diagnosis berhasil disimpan atau setelah menghapus riwayat.
-2. **Alert Validasi Error (`$errors->any()`)**: Kartu merah (`bg-red-600`) berisi daftar pesan kesalahan (`$errors->all()`). Muncul saat input form tidak valid atau kombinasi gejala tidak cocok dengan penyakit mana pun.
+1. **Alert Sukses (`session('success')`)**: Kartu hitam (`#0e0f0c`) dengan garis kiri hijau (`#9fe870`) dan ikon `✓`. Muncul setelah diagnosis berhasil disimpan, login/logout, menambah data basis pengetahuan, atau menghapus riwayat.
+2. **Alert Validasi Error (`$errors->any()`)**: Kartu merah (`bg-red-600`) berisi daftar pesan kesalahan (`$errors->all()`). Muncul saat input form tidak valid, kredensial login gagal, atau kombinasi gejala tidak cocok dengan penyakit mana pun.
 
 ### 3.5 Footer
 
-Berisi ringkasan sistem pakar, tautan navigasi cepat (Beranda, Diagnosis Baru, Riwayat Diagnosis), ringkasan metode AI (18 Rule Base, agregasi MAX, defuzzifikasi COG, 6 kelas penyakit), dan copyright dinamis `{{ date('Y') }}`.
+Berisi ringkasan sistem pakar, tautan navigasi cepat (Beranda, Diagnosis Baru, Riwayat Diagnosis), ringkasan metode AI, dan copyright dinamis `{{ date('Y') }}`.
 
 ---
 
@@ -152,10 +175,9 @@ Berisi ringkasan sistem pakar, tautan navigasi cepat (Beranda, Diagnosis Baru, R
 - **Route**: `GET /` (`home`) → `DiagnosisController@index`
 - **Data dari Controller**: Tidak ada (konten statis informatif).
 - **Struktur & Alur Interaksi**:
-  1. **Hero Section**: Judul utama, deskripsi singkat, dua tombol aksi (`Mulai Diagnosis` → `diagnosis.form` dan `Lihat Riwayat & Laporan` → `diagnosis.history`), serta 3 badge metrik sistem (`6` Kelas Penyakit Utama, `13` Indikator Gejala Klinis, `18` Rule Base Mamdani).
+  1. **Hero Section**: Judul utama, deskripsi singkat, dan dua tombol aksi (`Mulai Diagnosis` → `diagnosis.form` serta `Lihat Riwayat & Laporan` → `diagnosis.history`).
   2. **Cara Kerja (Logika Fuzzy Mamdani)**: 3 kartu edukatif menjelaskan tahapan **01 Fuzzifikasi Gejala**, **02 18 Rule Base & Agregasi**, dan **03 Defuzzifikasi COG**.
-  3. **Katalog 6 Target Penyakit**: Grid kartu statis untuk kode `P01` (Hawar Daun Bakteri / Kresek), `P02` (Blas), `P03` (Bercak Daun Coklat / Brown Spot), `P04` (Tungro), `P05` (Hawar Pelepah Daun / Sheath Blight), dan `P06` (Fusarium / Bakanae).
-  4. **Banner CTA Bawah**: Kartu aksen `#9fe870` yang mengarahkan pengguna langsung ke `route('diagnosis.form')`.
+  3. **Banner CTA Bawah**: Kartu aksen `#9fe870` yang mengarahkan pengguna langsung ke `route('diagnosis.form')`.
 
 ---
 
@@ -165,8 +187,8 @@ Berisi ringkasan sistem pakar, tautan navigasi cepat (Beranda, Diagnosis Baru, R
   - Tampil form: `GET /diagnosis/form` (`diagnosis.form`) → `DiagnosisController@create`
   - Proses submit: `POST /diagnosis/proses` (`diagnosis.store`) → `DiagnosisController@store`
 - **Data yang Digunakan View**:
-  - `$gejalas`: Koleksi `Gejala` dari controller yang diurutkan berdasarkan `kode` (`G01` s.d. `G13`).
-  - `$previousFarmers`: Diambil langsung melalui blok `@php` di dalam Blade (`\App\Models\User::orderBy('nama')->pluck('nama')->unique()`) untuk mengisi saran autocomplete nama petani.
+  - `$gejalas`: Koleksi `Gejala` dari controller yang diurutkan berdasarkan `kode` (otomatis mencakup gejala baru yang ditambahkan oleh `admin`/`developer`).
+  - `$previousFarmers`: Diambil langsung melalui blok `@php` di dalam Blade (`\App\Models\User::where('role', 'petani')->orderBy('nama')->pluck('nama')->unique()`) sehingga hanya menampilkan nama petani (tidak menyertakan akun `admin` maupun `developer`).
 
 #### Alur Interaksi di Halaman Form
 
@@ -177,10 +199,10 @@ Berisi ringkasan sistem pakar, tautan navigasi cepat (Beranda, Diagnosis Baru, R
    - Perubahan pilihan memicu `onchange="toggleFarmerInput(this.value)"`:
      - Jika `petani`, kontainer `#farmerInputDiv` dihapus kelas `hidden`-nya dan kursor otomatis fokus ke input `#nama_petani`.
      - Jika `guest`, `#farmerInputDiv` kembali disembunyikan.
-   - Input `#nama_petani` terhubung ke `<datalist id="daftarPetani">` sehingga pengguna bisa mengetik nama baru atau memilih nama petani yang pernah tersimpan sebelumnya.
-   - Styling pilihan aktif memanfaatkan utility CSS Tailwind `peer hidden` + `peer-checked:*` tanpa membutuhkan manipulasi DOM tambahan.
+   - Input `#nama_petani` terhubung ke `<datalist id="daftarPetani">` untuk saran nama petani.
+   - Styling pilihan aktif memanfaatkan utility CSS Tailwind `peer hidden` + `peer-checked:*`.
 
-2. **Card 2 — Daftar 13 Gejala Klinis**:
+2. **Card 2 — Daftar Gejala Klinis**:
    - Setiap item `$gejala` dirender sebagai kartu dengan kode gejala (`{{ $gejala->kode }}`), deskripsi klinis (`{{ $gejala->deskripsi }}`), dan 4 tombol pill radio (`name="gejala[{{ $gejala->kode }}]"`):
      | Label di UI | Value yang Dikirim | Pemetaan Crisp Backend | Style Aktif (`peer-checked`) |
      | :--- | :--- | :---: | :--- |
@@ -192,35 +214,19 @@ Berisi ringkasan sistem pakar, tautan navigasi cepat (Beranda, Diagnosis Baru, R
 
 3. **Card 3 — Submit Form & Penanganan Respons**:
    - Form dikirim melalui HTTP `POST` ke `route('diagnosis.store')` dengan token keamanan `@csrf`.
-   - **Skenario Validasi Gagal**:
-     - Validasi field Laravel (`tipe_pengguna`, `nama_petani`, `gejala`) gagal, **atau**
-     - Pengguna memilih minimal satu gejala (`> 0`), tetapi hasil inferensi `FuzzyService` menghasilkan `penyakit_id === null`.
-     - Controller mengembalikan `redirect()->back()->withInput()->withErrors(...)`. Halaman form dimuat ulang dan menampilkan banner merah error dari `layouts/app.blade.php`.
-   - **Skenario Berhasil**:
-     - Controller menyimpan entri baru ke tabel `diagnosis` dan `riwayat_diagnosis` (membuat/mengambil `User` bila mode `petani` diisi nama).
-     - Browser diarahkan (`302 Redirect`) ke `route('diagnosis.show', $diagnosis->id)` beserta flash message `session('success')`.
+   - Jika validasi gagal atau gejala yang dipilih tidak merujuk pada penyakit mana pun, controller mengembalikan `redirect()->back()->withInput()->withErrors(...)`.
+   - Jika berhasil, controller menyimpan ke `diagnosis` dan `riwayat_diagnosis` lalu mengarahkan (`302 Redirect`) ke `route('diagnosis.show', $diagnosis->id)` beserta `session('success')`.
 
 ---
 
 ### 4.3 Halaman Hasil Diagnosis (`resources/views/diagnosis/result.blade.php`)
 
 - **Route**: `GET /diagnosis/hasil/{id}` (`diagnosis.show`) → `DiagnosisController@show`
-- **Data dari Controller**: `$diagnosis` dengan relasi eager-loaded `penyakit.obats` dan `riwayat.petani`. Jika ID tidak ditemukan, Laravel mengembalikan halaman `404`.
+- **Data dari Controller**: `$diagnosis` dengan relasi eager-loaded `penyakit.obats` dan `riwayat.petani`. Jika ID tidak ditemukan, Laravel mengembalikan `404`.
 - **Struktur & Alur Interaksi**:
-  1. **Top Action Bar (`print:hidden`)**:
-     - `Kembali ke Form Diagnosis` → `route('diagnosis.form')`
-     - `Cetak / Simpan Laporan PDF` → memanggil `window.print()`
-     - `Rincian Diagnosis` → `route('diagnosis.details', $diagnosis->id)`
-     - `Lihat Semua Riwayat` → `route('diagnosis.history')`
-  2. **Hero Result Card**:
-     - Menampilkan tanggal diagnosis terformat lokal (`Carbon::parse($diagnosis->tanggal)->translatedFormat('d F Y')`).
-     - Menampilkan badge nama petani bila `$diagnosis->riwayat->nama_petani` tersedia.
-     - Menampilkan judul hasil utama (`{{ $diagnosis->hasil }}`).
-     - Menampilkan deskripsi penyakit (`$diagnosis->penyakit->deskripsi`) bila terdeteksi penyakit, atau pesan kondisi tanaman sehat/normal bila `$diagnosis->penyakit` bernilai `null`.
-  3. **Kartu Rekomendasi Penanganan & Pengendalian**:
-     - Mengambil koleksi `$obats = $diagnosis->penyakit ? $diagnosis->penyakit->obats : collect([])`.
-     - Jika ada obat (`count() > 0`): dirender dalam grid 2 kolom menampilkan `kode`, `nama`, dan `deskripsi` masing-masing rekomendasi penanganan.
-     - Jika kosong: menampilkan pesan anjuran umum perawatan drainase dan pemupukan berimbang.
+  1. **Top Action Bar (`print:hidden`)**: `Kembali ke Form Diagnosis`, `Cetak / Simpan Laporan PDF` (`window.print()`), `Rincian Diagnosis` (`diagnosis.details`), dan `Lihat Semua Riwayat` (`diagnosis.history`).
+  2. **Hero Result Card**: Tanggal terformat lokal (`Carbon::translatedFormat('d F Y')`), badge nama petani, judul hasil utama (`$diagnosis->hasil`), dan deskripsi penyakit (atau pesan kondisi sehat bila `$diagnosis->penyakit` null).
+  3. **Kartu Rekomendasi Penanganan & Pengendalian**: Grid 2 kolom menampilkan `kode`, `nama`, dan `deskripsi` dari `$diagnosis->penyakit->obats`, atau pesan anjuran umum jika kosong.
 
 ---
 
@@ -228,52 +234,56 @@ Berisi ringkasan sistem pakar, tautan navigasi cepat (Beranda, Diagnosis Baru, R
 
 - **Route**: `GET /diagnosis/hasil/{id}/rincian` (`diagnosis.details`) → `DiagnosisController@details`
 - **Data yang Digunakan View**:
-  - `$diagnosis`: Model diagnosis beserta relasi `penyakit.obats` dan `riwayat.petani`.
-  - `$resultDetail`: Hasil kalkulasi ulang `FuzzyService::diagnose($diagnosis->data_gejala ?? [])` di controller untuk memperoleh nilai `α` dan `Crisp COG` seluruh 6 kelas penyakit.
-  - `$gejalaModels`: Diambil langsung di Blade via `\App\Models\Gejala::all()->keyBy('kode')` guna memetakan kode gejala (`G01`–`G13`) ke deskripsi teksnya.
+  - `$diagnosis` (dengan relasi `penyakit.obats`, `riwayat.petani`).
+  - `$resultDetail` (dihitung ulang oleh `FuzzyService::diagnose($diagnosis->data_gejala ?? [])`).
+  - `$gejalaModels` (`\App\Models\Gejala::all()->keyBy('kode')` di Blade).
 - **Struktur & Alur Interaksi**:
-  1. **Top Action Bar (`print:hidden`)**:
-     - `Kembali ke Hasil Utama` → `route('diagnosis.show', $diagnosis->id)`
-     - `Cetak / Simpan PDF` → `window.print()`
-  2. **Crisp Score Box**:
-     - Menampilkan skor kepastian utama `number_format($diagnosis->nilai_crisp, 1)%`.
-     - Visualisasi progress bar horizontal dengan lebar dinamis `width: {{ min(100, $diagnosis->nilai_crisp) }}%`.
-  3. **Tabel Breakdown Perhitungan Fuzzy Mamdani**:
-     - Iterasi `$resultDetail['detail_penyakit']` untuk 6 kelas penyakit (`P01`–`P06`) dengan kolom: **Kode**, **Nama Penyakit**, **α Ringan**, **α Sedang**, **α Berat**, dan **Crisp COG (%)**.
-     - Baris penyakit yang menjadi hasil akhir (`$diagnosis->penyakit->kode === $pKode`) ditandai dengan latar hijau transparan (`bg-[#9fe870]/15`), teks tebal, dan ikon bintang (`★`).
-  4. **Log Input Gejala (`print:break-inside-avoid`)**:
-     - Iterasi `$diagnosis->data_gejala` (cast array dari JSON) menjadi grid 3 kolom.
-     - Setiap kartu menampilkan kode, deskripsi (maksimal 2 baris dengan `line-clamp-2`), dan badge intensitas dengan warna dinamis (`match($val)`):
-       - `Tidak ada gejala`: kartu diredupkan (`opacity-60`), badge abu-abu.
-       - `Ringan`: badge amber.
-       - `Sedang`: badge orange.
-       - `Berat`: badge merah tebal.
+  1. **Top Action Bar (`print:hidden`)**: `Kembali ke Hasil Utama` dan `Cetak / Simpan PDF` (`window.print()`).
+  2. **Crisp Score Box**: Skor kepastian utama `number_format($diagnosis->nilai_crisp, 1)%` dan progress bar proporsional `width: {{ min(100, $diagnosis->nilai_crisp) }}%`.
+  3. **Tabel Breakdown Perhitungan Fuzzy Mamdani**: Iterasi `$resultDetail['detail_penyakit']` menampilkan **Kode**, **Nama Penyakit**, **α Ringan**, **α Sedang**, **α Berat**, dan **Crisp COG (%)** untuk seluruh kelas penyakit, dengan penyorotan hijau (`bg-[#9fe870]/15`) dan simbol `★` pada penyakit terpilih.
+  4. **Log Input Gejala (`print:break-inside-avoid`)**: Grid 3 kolom dari `$diagnosis->data_gejala` dengan badge warna dinamis (`gray` untuk Tidak ada gejala dengan `opacity-60`, `amber` untuk Ringan, `orange` untuk Sedang, `red` tebal untuk Berat).
 
 ---
 
 ### 4.5 Halaman Riwayat Diagnosis (`resources/views/diagnosis/history.blade.php`)
 
 - **Route**:
-  - Tampil daftar: `GET /riwayat` (`diagnosis.history`) → `DiagnosisController@history`
-  - Hapus satuan: `DELETE /riwayat/{id}` (`diagnosis.destroy`) → `DiagnosisController@destroy`
-  - Hapus semua: `DELETE /riwayat` (`diagnosis.destroyAll`) → `DiagnosisController@destroyAll`
-- **Data dari Controller**: `$riwayats` berupa `LengthAwarePaginator` (15 item per halaman), diurutkan dari `tanggal` terbaru lalu `id` terbaru, dengan relasi `petani` dan `diagnosis.penyakit`.
+  - Tampil daftar: `GET /riwayat` (`diagnosis.history`) → `DiagnosisController@history` (Publik)
+  - Hapus satuan: `DELETE /riwayat/{id}` (`diagnosis.destroy`) → `DiagnosisController@destroy` (Khusus `developer`)
+  - Hapus semua: `DELETE /riwayat` (`diagnosis.destroyAll`) → `DiagnosisController@destroyAll` (Khusus `developer`)
+- **Data dari Controller**: `$riwayats` (`LengthAwarePaginator`, 15 item per halaman, urut `tanggal` desc lalu `id` desc).
 - **Struktur & Alur Interaksi**:
-  1. **Header Section**: Judul halaman dan tombol aksi `+ Diagnosis Baru` menuju `route('diagnosis.form')`.
+  1. **Header Section**: Judul halaman dan tombol `+ Diagnosis Baru`.
   2. **Kondisi Ada Data (`$riwayats->count() > 0`)**:
-     - Menampilkan ringkasan jumlah data: `Menampilkan {{ $riwayats->count() }} dari total {{ $riwayats->total() }} catatan diagnosis terakhir`.
-     - **Aksi Hapus Semua**: Form `POST` dengan method spoofing `@method('DELETE')` dan `@csrf` menuju `diagnosis.destroyAll`, dilindungi konfirmasi dialog browser `onsubmit="return confirm(...)"`.
-     - **Tabel Riwayat**:
-       - **No**: Nomor urut konsisten lintas halaman (`$riwayats->firstItem() + $index`).
-       - **Tanggal**: Format `d M Y` via Carbon.
-       - **Nama Petani / Kelompok**: `$riwayat->nama_petani ?? 'Petani Tamu (Guest)'`.
-       - **Hasil Diagnosis Terdeteksi**: Badge hijau emerald (`bg-emerald-100 text-emerald-800`) apabila teks hasil mengandung kata `'Sehat'`, atau badge gelap (`bg-[#0e0f0c] text-[#9fe870]`) apabila terdeteksi penyakit.
-       - **Aksi**:
-         - Tombol `Lihat →` menuju `route('diagnosis.show', $riwayat->id_diagnosis)`.
-         - Tombol ikon tempat sampah (`DELETE` ke `diagnosis.destroy`) dengan konfirmasi `window.confirm(...)`.
-     - **Paginasi**: Dirender lewat `{{ $riwayats->links() }}` (memanfaatkan template paginasi Tailwind bawaan Laravel sebagaimana di-scan pada `@source` di `resources/css/app.css`).
-  3. **Kondisi Kosong (`@else` / Empty State)**:
-     - Menampilkan ilustrasi ikon, pesan `Belum Ada Riwayat Diagnosis`, dan tombol `Mulai Diagnosis Pertama` menuju `route('diagnosis.form')`.
+     - Ringkasan jumlah tampil terhadap total data.
+     - **Aksi Hapus Semua** *(hanya dirender bila `auth()->user()?->canDeleteHistory()`)*: Form `POST` + `@method('DELETE')` + `@csrf` dengan konfirmasi `window.confirm(...)`.
+     - **Tabel Riwayat**: Nomor urut lintas halaman (`$riwayats->firstItem() + $index`), tanggal (`d M Y`), nama petani, badge hasil (hijau emerald jika mengandung `'Sehat'`, gelap `#0e0f0c` teks `#9fe870` jika penyakit terdeteksi), tombol `Lihat →`, serta **tombol ikon hapus satuan** yang hanya tampil bila `auth()->user()?->canDeleteHistory()`.
+     - **Paginasi**: `{{ $riwayats->links() }}`.
+  3. **Kondisi Kosong (`@else`)**: Empty state dengan tombol `Mulai Diagnosis Pertama`.
+
+---
+
+### 4.6 Halaman Login Pengelola (`resources/views/auth/login.blade.php`)
+
+- **Route**:
+  - Tampil form: `GET /login` (`login`, middleware `guest`) → `AuthController@showLoginForm`
+  - Proses login: `POST /login` (`login.submit`, middleware `guest`) → `AuthController@login`
+- **Struktur & Alur Interaksi**:
+  - Kartu terpusat (`max-w-md`) dengan keterangan bahwa login diperuntukkan khusus **Admin (Pakar)** dan **Developer**, sedangkan petani tidak perlu login.
+  - Form (`flex flex-col gap-6`) berisi input `username` (mempertahankan `old('username')` bila gagal), input `password`, token `@csrf`, dan tombol `Masuk ke Sistem`.
+  - Tautan bawah `← Lanjutkan sebagai Petani tanpa login` mengarah ke `route('diagnosis.form')`.
+
+---
+
+### 4.7 Halaman Kelola Basis Pengetahuan (`resources/views/admin/knowledge-base.blade.php`)
+
+- **Route**: `GET /admin/basis-pengetahuan` (`admin.knowledge-base.index`, middleware `auth`, `role:admin,developer`) → `KnowledgeBaseController@index`
+- **Data dari Controller**: `$gejalas`, `$penyakits` (dengan eager load `gejalas` & `obats`), dan `$obats` yang seluruhnya terurut berdasarkan `kode`.
+- **Struktur & Alur Interaksi**:
+  1. **Header Panel**: Badge peran (`Panel Developer` atau `Panel Admin / Pakar`) dan tautan lompat cepat (*anchor links*) dengan penghitung dinamis jumlah Gejala, Penyakit, dan Obat.
+  2. **Seksi 1 — Data Gejala Klinis**: Form `POST` ke `admin.knowledge-base.gejala.store` (`kode`, `deskripsi`) diikuti tabel daftar seluruh gejala.
+  3. **Seksi 2 — Data Obat & Rekomendasi Penanganan**: Form `POST` ke `admin.knowledge-base.obat.store` (`kode`, `nama`, `deskripsi`) diikuti tabel daftar seluruh obat.
+  4. **Seksi 3 — Data Penyakit & Pemetaan Aturan**: Form `POST` ke `admin.knowledge-base.penyakit.store` (`kode`, `nama`, `deskripsi`, daftar *checkbox* `gejala_ids[]` minimal 1, dan *checkbox* `obat_ids[]` opsional) diikuti tabel daftar penyakit beserta lencana kode gejala dan obat yang terhubung.
 
 ---
 
@@ -285,9 +295,9 @@ Aplikasi tidak memuat library JS eksternal (seperti jQuery, Alpine.js, atau Axio
 | :--- | :--- | :--- | :--- |
 | `toggleFarmerInput(value)` | `diagnosis/form.blade.php` | `onchange` radio `tipe_pengguna` | Menampilkan `#farmerInputDiv` & memfokuskan `#nama_petani` saat `value === 'petani'`; menyembunyikan saat `guest`. |
 | `resetSymptoms()` | `diagnosis/form.blade.php` | `onclick` tombol `Reset Semua Gejala` | Mengatur ulang seluruh input radio dengan `value="Tidak ada gejala"` menjadi `checked = true`. |
-| Autocomplete Petani (`<datalist>`) | `diagnosis/form.blade.php` | Mengetik pada `#nama_petani` | Menampilkan saran nama petani yang pernah tersimpan secara native oleh browser. |
-| Cetak / Export PDF (`window.print()`) | `diagnosis/result.blade.php`, `diagnosis/details.blade.php` | `onclick` tombol `Cetak / Simpan PDF` | Membuka dialog cetak browser. Elemen navigasi disembunyikan oleh kelas Tailwind `print:hidden`, jarak dirapikan (`print:space-y-6`), dan kartu log gejala dijaga agar tidak terpotong halaman (`print:break-inside-avoid`). |
-| Konfirmasi Hapus (`confirm()`) | `diagnosis/history.blade.php` | `onsubmit` form hapus satuan & hapus semua | Menampilkan dialog konfirmasi native browser sebelum request `DELETE` dikirim ke server. |
+| Autocomplete Petani (`<datalist>`) | `diagnosis/form.blade.php` | Mengetik pada `#nama_petani` | Menampilkan saran nama petani (`role = 'petani'`) yang pernah tersimpan secara native oleh browser. |
+| Cetak / Export PDF (`window.print()`) | `diagnosis/result.blade.php`, `diagnosis/details.blade.php` | `onclick` tombol `Cetak / Simpan PDF` | Membuka dialog cetak browser. Elemen navigasi disembunyikan oleh `print:hidden`, jarak dirapikan (`print:space-y-6`), dan kartu log gejala dijaga dengan `print:break-inside-avoid`. |
+| Konfirmasi Hapus (`confirm()`) | `diagnosis/history.blade.php` | `onsubmit` form hapus satuan & hapus semua *(Developer)* | Menampilkan dialog konfirmasi native browser sebelum request `DELETE` dikirim ke server. |
 
 ---
 
@@ -308,7 +318,7 @@ Konfigurasi build diatur melalui [`vite.config.js`](../vite.config.js), [`packag
 
 Beberapa hal teknis pada kode frontend saat ini yang perlu diketahui saat pemeliharaan atau pengembangan lanjutan:
 
-1. **State Input Form Saat Error Validasi**: Controller mengirimkan `withInput()` ketika validasi gagal pada `DiagnosisController@store`, namun elemen radio `tipe_pengguna`, input `nama_petani`, dan radio `gejala[...]` di `diagnosis/form.blade.php` belum menggunakan helper `old(...)`. Akibatnya, saat terjadi error validasi, form kembali ke nilai default (`guest` dan `Tidak ada gejala`).
-2. **Query Database di Dalam View Blade**: Terdapat dua query Eloquent yang dijalankan langsung dari file Blade, yakni `User::orderBy('nama')` pada `diagnosis/form.blade.php` dan `Gejala::all()->keyBy('kode')` pada `diagnosis/details.blade.php`.
-3. **Navigasi Mobile**: Daftar tautan menu di navbar (`layouts/app.blade.php`) menggunakan kelas `hidden md:flex` dan belum memiliki tombol menu *hamburger/drawer* untuk layar kecil; pengguna perangkat mobile tetap dapat berpindah melalui tombol CTA `Mulai Diagnosis` di navbar serta tautan navigasi pada footer dan konten halaman.
+1. **State Input Form Diagnosis Saat Error Validasi**: Controller mengirimkan `withInput()` ketika validasi gagal pada `DiagnosisController@store`, namun elemen radio `tipe_pengguna`, input `nama_petani`, dan radio `gejala[...]` di `diagnosis/form.blade.php` belum menggunakan helper `old(...)`. *(Pada `auth/login.blade.php`, input `username` sudah menggunakan `old('username')`.)*
+2. **Query Database di Dalam View Blade**: Terdapat dua query Eloquent yang dijalankan langsung dari file Blade, yakni `User::where('role', 'petani')->orderBy('nama')` pada `diagnosis/form.blade.php` dan `Gejala::all()->keyBy('kode')` pada `diagnosis/details.blade.php`.
+3. **Navigasi Mobile**: Daftar tautan menu di navbar (`layouts/app.blade.php`) menggunakan kelas `hidden md:flex` dan belum memiliki menu *hamburger/drawer* untuk layar kecil; pengguna mobile tetap dapat mengakses tombol `Login`/`Logout`, CTA `Mulai Diagnosis`, serta tautan navigasi di footer.
 4. **Berkas Tidak Terpakai**: `resources/views/welcome.blade.php` masih tersimpan sebagai template bawaan instalasi Laravel dan tidak dipanggil oleh route mana pun. `resources/js/app.js` juga masih kosong karena seluruh skrip kecil ditulis inline di masing-masing Blade view.

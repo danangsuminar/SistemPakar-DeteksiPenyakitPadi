@@ -30,16 +30,22 @@ Memanfaatkan arsitektur **Dynamic Rule Base** (*Data-Driven Engine*) berbasis re
 Menampilkan rekomendasi penanganan spesifik sesuai penyakit terdeteksi (seperti Bakterisida, Agens Hayati *Corynebacterium*, Fungisida spesifik/umum, Insektisida vektor, Manajemen Drainase Air, Pola Tanam Jajar Legowo, hingga Perlakuan Benih), dilengkapi tombol **Cetak / Simpan Laporan PDF** (`window.print()`).
 
 ### 4. 👤 Konsultasi Cepat & Manajemen Riwayat Terpadu
-Pengguna dapat langsung berkonsultasi sebagai **Petani Tamu (Guest)** atau mengisi/memilih **Nama Petani** dengan fitur autocomplete (`<datalist>`) tanpa registrasi rumit. Seluruh riwayat konsultasi tersimpan dengan paginasi (15 data per halaman) serta opsi **hapus riwayat satuan maupun hapus semua**.
+Pengguna (petani) dapat langsung berkonsultasi **tanpa perlu login** sebagai **Petani Tamu (Guest)** atau mengisi/memilih **Nama Petani** dengan fitur autocomplete (`<datalist>`). Seluruh riwayat konsultasi tersimpan dengan paginasi (15 data per halaman), sedangkan aksi **hapus riwayat satuan maupun hapus semua** dibatasi khusus untuk peran **Developer**.
 
-### 5. 🛡️ Validasi Gejala Ketat
+### 5. 🔐 Autentikasi Login & RBAC (Role-Based Access Control)
+Sistem menerapkan kontrol akses tiga tingkat berbasis native Laravel:
+- **Petani / Tamu (Tanpa Login):** Beranda, form diagnosis, hasil, rincian fuzzy, dan melihat riwayat.
+- **Admin / Pakar (`admin`):** Login melalui `/login` untuk mengakses panel `/admin/basis-pengetahuan` dan menambahkan data **Gejala**, **Obat**, serta **Penyakit** beserta pemetaan relasi gejala dan obatnya.
+- **Developer (`developer`):** Memiliki seluruh hak akses `admin`, ditambah hak untuk **menghapus riwayat diagnosis** (satuan maupun hapus semua).
+
+### 6. 🛡️ Validasi Gejala Ketat
 Jika seluruh gejala diisi *Tidak ada gejala*, sistem menyimpulkan **"Tanaman Sehat / Tidak Terdeteksi Penyakit"**. Namun jika pengguna memilih gejala tetapi kombinasinya tidak merujuk pada penyakit mana pun, sistem menolak penyimpanan dan menampilkan notifikasi error validasi agar pengguna mengisi ulang gejala.
 
-### 6. 🎨 Antarmuka Modern (*Wise Design System*)
+### 7. 🎨 Antarmuka Modern (*Wise Design System*)
 Menggunakan pendekatan **Server-Side Rendering (SSR)** berbasis **Laravel Blade** dan **Tailwind CSS v4** (dengan fallback CDN jika build Vite belum dijalankan), berpalet hijau lime `#9fe870`, dark `#0e0f0c`, dan sage canvas `#e8ebe6`.
 
-### 7. 📊 Transparansi AI pada Halaman Rincian Diagnosis
-Halaman hasil utama difokuskan pada diagnosis dan rekomendasi obat, sementara transparansi algoritma tersedia di halaman terpisah **Rincian Diagnosis** (`/diagnosis/hasil/{id}/rincian`) yang menampilkan skor Crisp COG, tabel *breakdown* nilai $\alpha$ (`Ringan`, `Sedang`, `Berat`) untuk semua 6 penyakit, serta log lengkap 13 input gejala pengguna.
+### 8. 📊 Transparansi AI pada Halaman Rincian Diagnosis
+Halaman hasil utama difokuskan pada diagnosis dan rekomendasi obat, sementara transparansi algoritma tersedia di halaman terpisah **Rincian Diagnosis** (`/diagnosis/hasil/{id}/rincian`) yang menampilkan skor Crisp COG, tabel *breakdown* nilai $\alpha$ (`Ringan`, `Sedang`, `Berat`) untuk seluruh kelas penyakit, serta log lengkap input gejala pengguna.
 
 ---
 
@@ -88,12 +94,18 @@ DB_USERNAME=root
 DB_PASSWORD=
 ```
 
-#### 4. Migrasi & Seeding Basis Pengetahuan
+#### 4. Migrasi & Seeding Basis Pengetahuan & Akun RBAC
 Pastikan database `deteksi_penyakit_padi` sudah dibuat di MySQL, lalu jalankan:
 ```bash
 php artisan migrate:fresh --seed
 ```
-*(Membuat seluruh skema tabel dan mengisi 6 penyakit, 13 gejala, 8 obat, serta tabel relasi `gejala_penyakit` dan `penyakit_obat`.)*
+*(Membuat seluruh skema tabel, mengisi 6 penyakit, 13 gejala, 8 obat, relasi `gejala_penyakit` & `penyakit_obat`, serta 2 akun RBAC bawaan.)*
+
+**Akun Bawaan Hasil Seeder (Login di `/login`):**
+| Peran | Username | Password | Hak Akses |
+| :--- | :--- | :--- | :--- |
+| **Admin (Pakar)** | `admin` | `admin123` | Tambah Gejala, Obat, dan Penyakit (+ relasi) |
+| **Developer** | `developer` | `developer123` | Semua akses Admin + Hapus Riwayat Diagnosis |
 
 #### 5. Kompilasi Aset Frontend
 ```bash
@@ -131,6 +143,7 @@ php artisan test
 ```
 
 Suite pengujian berada di:
+- [`tests/Feature/RbacAuthTest.php`](tests/Feature/RbacAuthTest.php) — pengujian autentikasi login/logout, penolakan login petani, kelola basis pengetahuan (`admin` & `developer`), serta pembatasan hapus riwayat khusus `developer`.
 - [`tests/Feature/FuzzyServiceTest.php`](tests/Feature/FuzzyServiceTest.php) — pengujian pemetaan nilai crisp, kurva fuzzifikasi, dan inferensi diagnosis.
 - [`tests/Feature/DiagnosisControllerTest.php`](tests/Feature/DiagnosisControllerTest.php) — pengujian alur endpoint beranda, form, simpan diagnosis, hasil, dan riwayat.
 
@@ -141,40 +154,49 @@ Suite pengujian berada di:
 ```text
 deteksi-penyakit-padi/
 ├── app/
-│   ├── Http/Controllers/
-│   │   └── DiagnosisController.php       # Controller beranda, form, proses fuzzy, hasil, rincian, & riwayat
+│   ├── Http/
+│   │   ├── Controllers/
+│   │   │   ├── AuthController.php        # Login & logout pengelola (admin & developer)
+│   │   │   ├── DiagnosisController.php   # Beranda, form, proses fuzzy, hasil, rincian, riwayat & hapus
+│   │   │   └── KnowledgeBaseController.php # Kelola tambah gejala, obat, & penyakit (+ pivot)
+│   │   └── Middleware/
+│   │       └── EnsureUserHasRole.php     # Middleware RBAC berbasis kolom users.role
 │   ├── Models/
 │   │   ├── Diagnosis.php                 # Model hasil diagnosis & JSON data_gejala
-│   │   ├── Gejala.php                    # Model 13 gejala klinis
-│   │   ├── Obat.php                      # Model 8 rekomendasi penanganan/obat
-│   │   ├── Penyakit.php                  # Model 6 penyakit padi
+│   │   ├── Gejala.php                    # Model gejala klinis
+│   │   ├── Obat.php                      # Model rekomendasi penanganan/obat
+│   │   ├── Penyakit.php                  # Model penyakit padi
 │   │   ├── RiwayatDiagnosis.php          # Model riwayat konsultasi
-│   │   └── User.php                      # Model profil petani
+│   │   └── User.php                      # Model akun RBAC & profil petani (+ helper role)
 │   └── Services/
 │       └── FuzzyService.php              # Core Engine Logika Fuzzy Mamdani (Max-Min + COG)
 ├── database/
-│   ├── migrations/                       # Skema tabel relasional & infrastruktur Laravel
+│   ├── migrations/                       # 11 berkas migrasi (skema relasional, RBAC, & infrastruktur)
 │   └── seeders/
-│       └── DatabaseSeeder.php            # Seeder 6 penyakit, 13 gejala, 8 obat & pivot relasi
+│       └── DatabaseSeeder.php            # Seeder 6 penyakit, 13 gejala, 8 obat, pivot & akun RBAC
 ├── docs/
-│   ├── frontend_documentation.md         # Dokumentasi lengkap alur frontend (Blade, Tailwind, JS)
-│   ├── backend_documentation.md          # Dokumentasi lengkap alur backend (Routing, Controller, ORM)
+│   ├── frontend_documentation.md         # Dokumentasi lengkap alur frontend (Blade, Tailwind, JS, RBAC UI)
+│   ├── backend_documentation.md          # Dokumentasi lengkap alur backend (Routing, RBAC, Controller, ORM)
 │   ├── database_documentation.md         # Dokumentasi skema database, ERD, kamus data, & query lifecycle
 │   └── fuzzy_documentation.md            # Dokumentasi matematis & alur aktual Fuzzy Mamdani
 ├── resources/
 │   ├── css/app.css                       # Entry Tailwind CSS v4 & token desain
 │   ├── js/app.js                         # Entry JS Vite
 │   └── views/
-│       ├── layouts/app.blade.php         # Master layout (navbar, flash alert, footer)
+│       ├── layouts/app.blade.php         # Master layout (navbar RBAC, flash alert, footer)
 │       ├── home.blade.php                # Halaman beranda
+│       ├── auth/
+│       │   └── login.blade.php           # Halaman login Admin (Pakar) & Developer
+│       ├── admin/
+│       │   └── knowledge-base.blade.php  # Panel kelola basis pengetahuan (Gejala, Obat, Penyakit)
 │       └── diagnosis/
-│           ├── form.blade.php            # Form konsultasi identitas & 13 gejala
+│           ├── form.blade.php            # Form konsultasi identitas & gejala dinamis
 │           ├── result.blade.php          # Halaman hasil utama & rekomendasi obat
 │           ├── details.blade.php         # Halaman rincian skor COG, breakdown fuzzy, & log gejala
-│           └── history.blade.php         # Halaman daftar riwayat & hapus data
+│           └── history.blade.php         # Halaman daftar riwayat & aksi hapus (khusus developer)
 ├── routes/
-│   └── web.php                           # Definisi seluruh rute aplikasi
-└── tests/Feature/                        # Suite pengujian PHPUnit
+│   └── web.php                           # Definisi rute publik, autentikasi, admin, & developer
+└── tests/Feature/                        # Suite pengujian PHPUnit (termasuk RbacAuthTest)
 ```
 
 ---
@@ -185,10 +207,10 @@ Seluruh alur sistem telah didokumentasikan secara terpisah pada direktori `docs/
 
 | Dokumen | Cakupan Pembahasan |
 | :--- | :--- |
-| **[`docs/frontend_documentation.md`](docs/frontend_documentation.md)** | Arsitektur SSR Blade, alur navigasi tiap halaman, interaksi JavaScript, sistem desain, dan alur build Vite + Tailwind CSS v4. |
-| **[`docs/backend_documentation.md`](docs/backend_documentation.md)** | Siklus request HTTP, peta endpoint, alur 8 method `DiagnosisController`, integrasi `FuzzyService`, dan Eloquent ORM. |
-| **[`docs/database_documentation.md`](docs/database_documentation.md)** | Konfigurasi MySQL & SQLite, urutan migrasi, ERD, kamus data lengkap, *seeding*, serta *query lifecycle* per fitur. |
-| **[`docs/fuzzy_documentation.md`](docs/fuzzy_documentation.md)** | Rumus matematis Fuzzifikasi, Dynamic Rule Base (`gejala_penyakit`), Defuzzifikasi COG (8 titik sampel), contoh perhitungan numerik, dan katalog basis pengetahuan. |
+| **[`docs/frontend_documentation.md`](docs/frontend_documentation.md)** | Arsitektur SSR Blade, alur navigasi tiap halaman (termasuk login & panel basis pengetahuan), kontrol tampilan RBAC, interaksi JavaScript, dan build Vite + Tailwind CSS v4. |
+| **[`docs/backend_documentation.md`](docs/backend_documentation.md)** | Siklus request HTTP, sistem autentikasi & RBAC (`EnsureUserHasRole`, `AuthController`, `KnowledgeBaseController`), `DiagnosisController`, integrasi `FuzzyService`, dan Eloquent ORM. |
+| **[`docs/database_documentation.md`](docs/database_documentation.md)** | Konfigurasi MySQL & SQLite, 11 migrasi (termasuk kolom `users.role`), ERD, kamus data lengkap, *seeding* data pakar & akun RBAC, serta *query lifecycle* per fitur. |
+| **[`docs/fuzzy_documentation.md`](docs/fuzzy_documentation.md)** | Rumus matematis Fuzzifikasi, Dynamic Rule Base (`gejala_penyakit`) & pembaruan dinamis via panel pakar, Defuzzifikasi COG (8 titik sampel), contoh perhitungan numerik, dan katalog basis pengetahuan. |
 
 ---
 

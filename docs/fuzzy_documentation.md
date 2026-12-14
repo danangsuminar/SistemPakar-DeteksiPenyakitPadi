@@ -2,7 +2,7 @@
 
 Dokumen ini menjelaskan secara lengkap, matematis, dan sesuai dengan implementasi aktual pada kode sumber mengenai alur **Logika Fuzzy Metode Mamdani (Max-Min Inference)** yang berjalan pada sistem `deteksi-penyakit-padi`.
 
-Implementasi inti berada pada [`app/Services/FuzzyService.php`](../app/Services/FuzzyService.php), terintegrasi dengan [`app/Http/Controllers/DiagnosisController.php`](../app/Http/Controllers/DiagnosisController.php) dan basis pengetahuan pada [`database/seeders/DatabaseSeeder.php`](../database/seeders/DatabaseSeeder.php).
+Implementasi inti berada pada [`app/Services/FuzzyService.php`](../app/Services/FuzzyService.php), terintegrasi dengan [`app/Http/Controllers/DiagnosisController.php`](../app/Http/Controllers/DiagnosisController.php), pengelolaan basis pengetahuan dinamis pada [`app/Http/Controllers/KnowledgeBaseController.php`](../app/Http/Controllers/KnowledgeBaseController.php), serta data awal pada [`database/seeders/DatabaseSeeder.php`](../database/seeders/DatabaseSeeder.php).
 
 ---
 
@@ -77,7 +77,7 @@ Perhatikan bahwa untuk input **Sedang** ($x = 50$), dua himpunan aktif sekaligus
 
 ## 3. Tahap 2: Evaluasi Basis Aturan Dinamis (`evaluateRulesAndAggregate`)
 
-Sistem menggunakan **Dynamic Rule Base (Data-Driven)** berbasis relasi *many-to-many* tabel `gejala_penyakit` (`Penyakit::with('gejalas')->get()`), bukan 18 aturan statis yang di-*hardcode* di dalam PHP.
+Sistem menggunakan **Dynamic Rule Base (Data-Driven)** berbasis relasi *many-to-many* tabel `gejala_penyakit` (`Penyakit::with('gejalas')->get()`), bukan 18 aturan statis yang di-*hardcode* di dalam PHP. Selain data awal dari `DatabaseSeeder`, **Admin (Pakar)** dan **Developer** dapat menambahkan gejala, obat, serta penyakit baru beserta relasi `gejala_penyakit` dan `penyakit_obat` melalui panel `/admin/basis-pengetahuan` (`KnowledgeBaseController`), yang langsung ikut dievaluasi oleh `FuzzyService` tanpa perubahan kode sumber.
 
 Untuk setiap penyakit $P_k$ yang memiliki himpunan gejala terhubung $\{G_{k,1}, G_{k,2}, \dots, G_{k,m}\}$:
 - Setiap kategori intensitas (`ringan`, `sedang`, `berat`) dievaluasi secara **terpisah** dengan operator **AND / MIN ($\wedge$)** ketat di seluruh gejala milik penyakit tersebut:
@@ -269,7 +269,8 @@ Setelah `$result = $this->fuzzyService->diagnose($inputSymptoms)` selesai, contr
 | [`app/Services/FuzzyService.php`](../app/Services/FuzzyService.php) | `diagnose()` | Mengorkestrasi evaluasi, defuzzifikasi 6 penyakit, pemilihan pemenang, dan pemuatan relasi `obats`. |
 | [`app/Http/Controllers/DiagnosisController.php`](../app/Http/Controllers/DiagnosisController.php) | `store()` | Memvalidasi input, mengecek `$hasSymptoms`, memanggil `diagnose()`, menolak gejala tidak cocok, dan menyimpan hasil. |
 | [`app/Http/Controllers/DiagnosisController.php`](../app/Http/Controllers/DiagnosisController.php) | `details()` | Memanggil ulang `diagnose($diagnosis->data_gejala ?? [])` untuk merender tabel breakdown di `diagnosis/details.blade.php`. |
-| [`database/seeders/DatabaseSeeder.php`](../database/seeders/DatabaseSeeder.php) | `run()` | Mengisi 6 penyakit, 13 gejala, 8 obat, serta tabel pivot `penyakit_obat` dan `gejala_penyakit`. |
+| [`app/Http/Controllers/KnowledgeBaseController.php`](../app/Http/Controllers/KnowledgeBaseController.php) | `storeGejala()`, `storeObat()`, `storePenyakit()` | Menambah data gejala, obat, dan penyakit baru beserta sinkronisasi pivot `gejala_penyakit` & `penyakit_obat` secara dinamis (khusus `admin` & `developer`). |
+| [`database/seeders/DatabaseSeeder.php`](../database/seeders/DatabaseSeeder.php) | `run()` | Mengisi data awal 6 penyakit, 13 gejala, 8 obat, tabel pivot `penyakit_obat` & `gejala_penyakit`, serta akun RBAC bawaan. |
 
 ---
 
@@ -287,4 +288,4 @@ Bagian ini mendokumentasikan perilaku khusus (termasuk *edge case*/bug potensial
 2. **Kombinasi `Ringan` + `Sedang` dalam Satu Penyakit**:
    Karena evaluasi `MIN` dijalankan terpisah per kategori (`ringan`, `sedang`, `berat`), memilih `Ringan` ($x=25$) pada satu gejala dan `Sedang` ($x=50$) pada gejala lain milik penyakit yang sama menghasilkan $\alpha_{\text{ringan}} = \alpha_{\text{sedang}} = \alpha_{\text{berat}} = 0.0$, sehingga diagnosis untuk penyakit tersebut juga tidak aktif dan akan ditolak oleh validasi controller.
 3. **Keterangan "18 Rule Base" di UI vs Implementasi Dinamis**:
-   Teks tampilan pada `home.blade.php`, `form.blade.php`, dan `layouts/app.blade.php` masih menyebut *"18 Rule Base Mamdani"* (3 tingkat intensitas $\times$ 6 kelas penyakit secara konseptual), sedangkan implementasi aktual di `FuzzyService.php` mengekstrak aturan secara dinamis dari tabel pivot `gejala_penyakit` (6 penyakit $\times$ 3 evaluasi kategori = 18 perhitungan `α` dinamis).
+   Teks tampilan pada `home.blade.php`, `form.blade.php`, dan `layouts/app.blade.php` masih menyebut *"18 Rule Base Mamdani"* (3 tingkat intensitas $\times$ 6 kelas penyakit awal secara konseptual), sedangkan implementasi aktual di `FuzzyService.php` mengekstrak aturan secara dinamis dari tabel pivot `gejala_penyakit` (jumlah penyakit dan gejala dapat bertambah melalui panel `/admin/basis-pengetahuan` oleh `admin` dan `developer`).

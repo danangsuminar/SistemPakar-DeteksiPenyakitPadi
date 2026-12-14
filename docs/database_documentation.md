@@ -1,6 +1,6 @@
 # Dokumentasi Alur Database — Sistem Pakar Deteksi Penyakit Padi (PadiCheck AI)
 
-Dokumen ini menjelaskan secara lengkap arsitektur basis data, konfigurasi koneksi, urutan migrasi, skema tabel (kamus data), relasi antar entitas, alur *seeding*, serta siklus operasi baca/tulis/hapus (*query lifecycle*) yang berjalan pada sistem `deteksi-penyakit-padi`.
+Dokumen ini menjelaskan secara lengkap arsitektur basis data, konfigurasi koneksi, urutan migrasi, skema tabel (kamus data), relasi antar entitas, alur *seeding* (termasuk akun RBAC), serta siklus operasi baca/tulis/hapus (*query lifecycle*) yang berjalan pada sistem `deteksi-penyakit-padi`.
 
 ---
 
@@ -15,7 +15,7 @@ Sistem mendukung tiga mode koneksi basis data melalui [`config/database.php`](..
 | **Pengujian Otomatis (`phpunit.xml`)** | `sqlite` | `:memory:` | Di-reset tiap test via trait `RefreshDatabase` |
 
 Selain data aplikasi utama, konfigurasi default Laravel pada proyek ini juga memanfaatkan basis data untuk subsistem berikut:
-- **Session**: `SESSION_DRIVER=database` → tabel `sessions`
+- **Session**: `SESSION_DRIVER=database` → tabel `sessions` (menyimpan sesi login RBAC, token CSRF, dan flash message)
 - **Cache**: `CACHE_STORE=database` (pada `.env.example`) → tabel `cache`, `cache_locks`
 - **Queue**: `QUEUE_CONNECTION=database` (pada `.env.example`) → tabel `jobs`, `job_batches`, `failed_jobs`
 
@@ -28,17 +28,19 @@ flowchart TD
     M0["php artisan migrate"] --> M1["1. Tabel Infrastruktur & Users: users, password_reset_tokens, sessions, cache, jobs"]
     M1 --> M2["2. Tabel Master Pengetahuan: penyakit, gejala, obat"]
     M2 --> M3["3. Tabel Pivot & Transaksi: penyakit_obat, diagnosis, riwayat_diagnosis, gejala_penyakit"]
-    M3 --> S0["php artisan db:seed (DatabaseSeeder)"]
+    M3 --> M4["4. Migrasi RBAC: Tambah kolom role (index, default petani) ke tabel users"]
+    M4 --> S0["php artisan db:seed (DatabaseSeeder)"]
     S0 --> S1["Seed Master (updateOrCreate by kode): 6 Penyakit, 13 Gejala, 8 Obat"]
     S1 --> S2["Sinkronisasi Pivot (sync): 9 relasi penyakit_obat & 13 relasi gejala_penyakit"]
-    S2 --> READY["Database Siap Digunakan oleh Aplikasi & FuzzyService"]
+    S2 --> S3["Seed Akun RBAC (updateOrCreate by username): admin & developer"]
+    S3 --> READY["Database Siap Digunakan oleh Aplikasi, RBAC, & FuzzyService"]
 ```
 
-### Urutan Eksekusi 10 Berkas Migrasi
+### Urutan Eksekusi 11 Berkas Migrasi
 
-Urutan timestamp pada `database/migrations/` menjaga agar tabel induk selalu dibuat sebelum tabel yang mereferensikannya melalui *Foreign Key*:
+Urutan timestamp pada `database/migrations/` menjaga agar tabel induk selalu dibuat sebelum tabel yang mereferensikannya melalui *Foreign Key* maupun migrasi perubahan kolom:
 
-| Urutan | Berkas Migrasi | Tabel yang Dibuat | Ketergantungan FK |
+| Urutan | Berkas Migrasi | Tabel yang Dibuat / Diubah | Ketergantungan FK / Skema |
 | :---: | :--- | :--- | :--- |
 | 1 | `0001_01_01_000000_create_users_table.php` | `users`, `password_reset_tokens`, `sessions` | — |
 | 2 | `0001_01_01_000001_create_cache_table.php` | `cache`, `cache_locks` | — |
@@ -50,6 +52,7 @@ Urutan timestamp pada `database/migrations/` menjaga agar tabel induk selalu dib
 | 8 | `2026_07_17_073702_create_diagnosis_table.php` | `diagnosis` | `penyakit` |
 | 9 | `2026_07_17_073703_create_riwayat_diagnosis_table.php` | `riwayat_diagnosis` | `users`, `diagnosis` |
 | 10 | `2026_08_06_143554_create_gejala_penyakit_table.php` | `gejala_penyakit` | `penyakit`, `gejala` |
+| 11 | `2026_12_13_000000_add_role_to_users_table.php` | *Alter* `users` (+ kolom `role` + indeks) | `users` |
 
 ---
 
@@ -134,6 +137,7 @@ erDiagram
     users {
         bigint id PK
         string username UK
+        string role
         string nama
         string name
         string email UK
@@ -165,33 +169,33 @@ erDiagram
 ### A. Tabel Master Basis Pengetahuan
 
 #### 1. `penyakit` (Model: `App\Models\Penyakit`)
-Menyimpan daftar kelas penyakit padi target (6 kelas default: `P01`–`P06`).
+Menyimpan daftar kelas penyakit padi target (6 kelas awal `P01`–`P06`, dapat ditambah secara dinamis oleh `admin`/`developer` melalui `KnowledgeBaseController`).
 
 | Kolom | Tipe | Constraint | Keterangan |
 | :--- | :--- | :--- | :--- |
 | `id` | `BIGINT UNSIGNED` | `PK`, `AUTO_INCREMENT` | ID internal penyakit |
-| `kode` | `VARCHAR(255)` | `UNIQUE`, `NOT NULL` | Kode penyakit (`P01`–`P06`) |
+| `kode` | `VARCHAR(255)` | `UNIQUE`, `NOT NULL` | Kode penyakit (`P01`, `P02`, ...) — dinormalisasi kapital saat ditambah via panel |
 | `nama` | `VARCHAR(255)` | `NOT NULL` | Nama lengkap penyakit |
 | `deskripsi` | `TEXT` | `NOT NULL` | Penjelasan patogen & karakteristik penyakit |
 | `created_at`, `updated_at` | `TIMESTAMP` | `NULLABLE` | Timestamps Eloquent |
 
 #### 2. `gejala` (Model: `App\Models\Gejala`)
-Menyimpan indikator gejala klinis yang ditampilkan pada form konsultasi (13 gejala default: `G01`–`G13`).
+Menyimpan indikator gejala klinis yang ditampilkan pada form konsultasi (13 gejala awal `G01`–`G13`, dapat ditambah secara dinamis oleh `admin`/`developer`).
 
 | Kolom | Tipe | Constraint | Keterangan |
 | :--- | :--- | :--- | :--- |
 | `id` | `BIGINT UNSIGNED` | `PK`, `AUTO_INCREMENT` | ID internal gejala |
-| `kode` | `VARCHAR(255)` | `UNIQUE`, `NOT NULL` | Kode gejala (`G01`–`G13`) |
+| `kode` | `VARCHAR(255)` | `UNIQUE`, `NOT NULL` | Kode gejala (`G01`, `G02`, ...) — dinormalisasi kapital saat ditambah via panel |
 | `deskripsi` | `TEXT` | `NOT NULL` | Deskripsi klinis yang dipilih pengguna di form |
 | `created_at`, `updated_at` | `TIMESTAMP` | `NULLABLE` | Timestamps Eloquent |
 
 #### 3. `obat` (Model: `App\Models\Obat`)
-Menyimpan katalog rekomendasi obat kimia, agens hayati, maupun tindakan kultur teknis (8 item default: `O01`–`O08`).
+Menyimpan katalog rekomendasi obat kimia, agens hayati, maupun tindakan kultur teknis (8 item awal `O01`–`O08`, dapat ditambah secara dinamis oleh `admin`/`developer`).
 
 | Kolom | Tipe | Constraint | Keterangan |
 | :--- | :--- | :--- | :--- |
 | `id` | `BIGINT UNSIGNED` | `PK`, `AUTO_INCREMENT` | ID internal obat/penanganan |
-| `kode` | `VARCHAR(255)` | `UNIQUE`, `NOT NULL` | Kode rekomendasi (`O01`–`O08`) |
+| `kode` | `VARCHAR(255)` | `UNIQUE`, `NOT NULL` | Kode rekomendasi (`O01`, `O02`, ...) — dinormalisasi kapital saat ditambah via panel |
 | `nama` | `VARCHAR(255)` | `NOT NULL` | Nama obat atau metode pengendalian |
 | `deskripsi` | `TEXT` | `NOT NULL` | Panduan/bahan aktif penanganan |
 | `created_at`, `updated_at` | `TIMESTAMP` | `NULLABLE` | Timestamps Eloquent |
@@ -201,7 +205,7 @@ Menyimpan katalog rekomendasi obat kimia, agens hayati, maupun tindakan kultur t
 ### B. Tabel Pivot (Aturan Dinamis & Pemetaan Obat)
 
 #### 4. `gejala_penyakit`
-Menjadi sumber **Dynamic Rule Base** bagi `FuzzyService::evaluateRulesAndAggregate()`. Relasi *many-to-many* antara `penyakit` dan `gejala`.
+Menjadi sumber **Dynamic Rule Base** bagi `FuzzyService::evaluateRulesAndAggregate()`. Relasi *many-to-many* antara `penyakit` dan `gejala`, diisi oleh `DatabaseSeeder` serta diperbarui saat penambahan penyakit baru di `KnowledgeBaseController@storePenyakit`.
 
 | Kolom | Tipe | Constraint | Keterangan |
 | :--- | :--- | :--- | :--- |
@@ -225,18 +229,21 @@ Menghubungkan setiap penyakit ke satu atau beberapa rekomendasi penanganan.
 ### C. Tabel Transaksional & Pengguna
 
 #### 6. `users` (Model: `App\Models\User`)
-Menyimpan identitas petani yang memilih mode *"Masukkan / Pilih Nama"* pada form konsultasi (juga digunakan sebagai sumber saran autocomplete `<datalist>`).
+Menyimpan dua kategori entitas yang dibedakan melalui kolom terindeks `role`:
+- **Akun pengelola yang dapat login**: `role = 'admin'` (Pakar) dan `role = 'developer'`.
+- **Profil petani non-login**: `role = 'petani'` (nilai default), dicatat otomatis saat petani memilih mode *"Masukkan / Pilih Nama"* pada form konsultasi dan menjadi sumber saran `<datalist>` (difilter `WHERE role = 'petani'`).
 
 | Kolom | Tipe | Constraint | Keterangan |
 | :--- | :--- | :--- | :--- |
-| `id` | `BIGINT UNSIGNED` | `PK`, `AUTO_INCREMENT` | ID petani |
-| `username` | `VARCHAR(255)` | `UNIQUE`, `NULLABLE` | Slug dari nama petani (`Str::slug`), dipakai sebagai kunci `firstOrCreate` |
-| `nama` | `VARCHAR(255)` | `NOT NULL` | Nama asli petani / kelompok tani |
+| `id` | `BIGINT UNSIGNED` | `PK`, `AUTO_INCREMENT` | ID pengguna / petani |
+| `username` | `VARCHAR(255)` | `UNIQUE`, `NULLABLE` | Kunci login (`admin`/`developer`) atau slug nama petani (`Str::slug`) |
+| `role` | `VARCHAR(255)` | `NOT NULL`, `DEFAULT 'petani'`, `INDEX` | Peran RBAC: `'petani'`, `'admin'`, atau `'developer'` |
+| `nama` | `VARCHAR(255)` | `NOT NULL` | Nama lengkap pengguna / petani |
 | `name` | `VARCHAR(255)` | `NULLABLE` | Salinan nama untuk kompatibilitas bawaan Laravel |
-| `email` | `VARCHAR(255)` | `UNIQUE`, `NULLABLE` | Email lokal sintetis (`{slug}-{rand}@petani.lokal`) |
-| `alamat` | `TEXT` | `NULLABLE` | Alamat petani (belum diisi oleh form saat ini) |
+| `email` | `VARCHAR(255)` | `UNIQUE`, `NULLABLE` | Email akun RBAC atau email sintetis (`{slug}-{rand}@petani.lokal`) |
+| `alamat` | `TEXT` | `NULLABLE` | Alamat (opsional, belum diisi form) |
 | `email_verified_at` | `TIMESTAMP` | `NULLABLE` | Kolom bawaan Laravel |
-| `password` | `VARCHAR(255)` | `NULLABLE` | Hash default (`bcrypt('password123')`) |
+| `password` | `VARCHAR(255)` | `NULLABLE` | Hash password (`hashed` cast) untuk `admin`/`developer`; **`NULL`** untuk `petani` |
 | `remember_token` | `VARCHAR(100)` | `NULLABLE` | Token bawaan Laravel |
 | `created_at`, `updated_at` | `TIMESTAMP` | `NULLABLE` | Timestamps Eloquent |
 
@@ -259,19 +266,10 @@ Menyimpan hasil akhir setiap proses diagnosis yang lolos validasi beserta payloa
   "G01": "Ringan",
   "G02": "Ringan",
   "G03": "Tidak ada gejala",
-  "G04": "Tidak ada gejala",
-  "G05": "Tidak ada gejala",
-  "G06": "Tidak ada gejala",
-  "G07": "Tidak ada gejala",
-  "G08": "Tidak ada gejala",
-  "G09": "Tidak ada gejala",
-  "G10": "Tidak ada gejala",
-  "G11": "Tidak ada gejala",
-  "G12": "Tidak ada gejala",
-  "G13": "Tidak ada gejala"
+  "G04": "Tidak ada gejala"
 }
 ```
-Kolom `data_gejala` inilah yang dibaca ulang oleh `DiagnosisController@details()` untuk merekonstruksi tabel breakdown Fuzzy Mamdani tanpa perlu menyimpan 6 baris skor tambahan di tabel terpisah.
+Kolom `data_gejala` inilah yang dibaca ulang oleh `DiagnosisController@details()` untuk merekonstruksi tabel breakdown Fuzzy Mamdani tanpa perlu menyimpan baris skor seluruh penyakit di tabel terpisah.
 
 #### 8. `riwayat_diagnosis` (Model: `App\Models\RiwayatDiagnosis`)
 Menyimpan entri tampilan riwayat konsultasi yang menghubungkan `diagnosis` dengan identitas petani (`users` maupun `Guest`).
@@ -292,7 +290,7 @@ Menyimpan entri tampilan riwayat konsultasi yang menghubungkan `diagnosis` denga
 
 | Tabel | Migrasi | Fungsi |
 | :--- | :--- | :--- |
-| `sessions` | `0001_01_01_000000_create_users_table.php` | Menyimpan session HTTP aktif (flash message `success`, error validasi, CSRF token) karena `SESSION_DRIVER=database`. |
+| `sessions` | `0001_01_01_000000_create_users_table.php` | Menyimpan session HTTP aktif (status login RBAC, flash message `success`, error validasi, CSRF token) karena `SESSION_DRIVER=database`. |
 | `password_reset_tokens` | `0001_01_01_000000_create_users_table.php` | Bawaan autentikasi Laravel (belum digunakan). |
 | `cache`, `cache_locks` | `0001_01_01_000001_create_cache_table.php` | Penyimpanan cache dan lock bila `CACHE_STORE=database`. |
 | `jobs`, `job_batches`, `failed_jobs` | `0001_01_01_000002_create_jobs_table.php` | Antrean background job bila `QUEUE_CONNECTION=database`. |
@@ -301,49 +299,53 @@ Menyimpan entri tampilan riwayat konsultasi yang menghubungkan `diagnosis` denga
 
 ## 5. Alur Operasi Database per Fitur (Query Lifecycle)
 
-Diagram dan uraian berikut menggambarkan alur baca (`SELECT`), tulis (`INSERT`), dan hapus (`DELETE`) yang benar-benar terjadi di database sepanjang siklus penggunaan aplikasi.
-
 ### Diagram Alur Baca / Tulis / Hapus Database
 
 ```mermaid
 flowchart TD
-    F1["1. Buka Form (GET /diagnosis/form)"] -->|SELECT gejala + SELECT users.nama| DB_R1["Read Master Gejala & Daftar Petani"]
+    F0["0. Login Pengelola (POST /login)"] -->|SELECT users WHERE username & role IN admin,developer + update sessions| DB_AUTH["Autentikasi Sesi RBAC"]
+
+    F_KB["0b. Kelola Basis Pengetahuan (Admin / Developer)"] -->|SELECT / INSERT gejala, obat, penyakit + sync gejala_penyakit & penyakit_obat| DB_KB["Pembaruan Basis Pengetahuan Dinamis"]
+
+    F1["1. Buka Form (GET /diagnosis/form)"] -->|SELECT gejala + SELECT users.nama WHERE role=petani| DB_R1["Read Master Gejala & Daftar Petani"]
 
     F2["2. Submit Form (POST /diagnosis/proses)"] -->|SELECT gejala, penyakit + gejala_penyakit, penyakit + penyakit_obat| DB_FUZZY["Read Basis Pengetahuan oleh FuzzyService"]
     DB_FUZZY --> CHK{"hasSymptoms && penyakit_id === null ?"}
     CHK -->|Ya| NO_WRITE["Tidak Ada Operasi Tulis DB (Redirect Error)"]
     CHK -->|Tidak| W1["INSERT ke diagnosis (hasil, penyakit_id, nilai_crisp, data_gejala JSON)"]
     W1 --> CHK_USER{"tipe_pengguna === petani & nama terisi ?"}
-    CHK_USER -->|Ya| W2["SELECT / INSERT ke users (firstOrCreate by username slug)"]
+    CHK_USER -->|Ya| W2["SELECT / INSERT ke users (firstOrCreate, role=petani, password=null)"]
     CHK_USER -->|Tidak| W3
     W2 --> W3["INSERT ke riwayat_diagnosis (id_petani, nama_petani, id_diagnosis)"]
 
     F3["3. Lihat Hasil (GET /diagnosis/hasil/id)"] -->|SELECT diagnosis + eager load penyakit, penyakit_obat, obat, riwayat_diagnosis, users| DB_R3["Read Detail Hasil & Obat"]
 
-    F4["4. Lihat Rincian (GET /diagnosis/hasil/id/rincian)"] -->|SELECT diagnosis + relasi + query ulang FuzzyService + SELECT gejala| DB_R4["Read & Recompute Breakdown 6 Penyakit"]
+    F4["4. Lihat Rincian (GET /diagnosis/hasil/id/rincian)"] -->|SELECT diagnosis + relasi + query ulang FuzzyService + SELECT gejala| DB_R4["Read & Recompute Breakdown Penyakit"]
 
     F5["5. Lihat Riwayat (GET /riwayat)"] -->|SELECT COUNT + SELECT paginate 15 ORDER BY tanggal DESC, id DESC| DB_R5["Read Riwayat + Eager Load Petani & Diagnosis"]
 
-    F6["6. Hapus Riwayat (DELETE /riwayat/id atau /riwayat)"] -->|DELETE diagnosis + ON DELETE CASCADE ke riwayat_diagnosis| DB_DEL["Hapus Permanen Diagnosis & Riwayat"]
+    F6["6. Hapus Riwayat - Khusus Developer (DELETE /riwayat)"] -->|DELETE diagnosis + ON DELETE CASCADE ke riwayat_diagnosis| DB_DEL["Hapus Permanen Diagnosis & Riwayat"]
 ```
 
 ### Rincian Operasi SQL / Eloquent per Aksi
 
 | Aksi / Endpoint | Sumber Kode | Tabel yang Diakses | Jenis Operasi & Keterangan |
 | :--- | :--- | :--- | :--- |
-| **Buka Form Konsultasi** (`GET /diagnosis/form`) | `DiagnosisController@create`, `diagnosis/form.blade.php` | `gejala`, `users` | `SELECT` semua `gejala` (`ORDER BY kode`) untuk merender 13 baris input; `SELECT nama` dari `users` (`ORDER BY nama`) untuk autocomplete `<datalist>`. |
-| **Inferensi & Simpan Diagnosis** (`POST /diagnosis/proses`) | `DiagnosisController@store`, `FuzzyService::diagnose` | `gejala`, `penyakit`, `gejala_penyakit`, `penyakit_obat`, `obat`, `diagnosis`, `users`, `riwayat_diagnosis` | 1. **Read** basis pengetahuan oleh `FuzzyService`.<br>2. Jika gejala invalid (`$hasSymptoms && penyakit_id === null`), proses berhenti tanpa write.<br>3. **`INSERT`** ke `diagnosis`.<br>4. **`SELECT` / `INSERT`** ke `users` (`firstOrCreate` berdasarkan `username` slug) jika mode `petani` diisi.<br>5. **`INSERT`** ke `riwayat_diagnosis`. |
+| **Autentikasi Login / Logout** (`POST /login`, `POST /logout`) | `AuthController@login`, `AuthController@logout` | `users`, `sessions` | `SELECT` user berdasarkan `username` dengan filter `role IN ('admin', 'developer')`; regenerasi / invalidasi baris sesi pada `sessions`. |
+| **Lihat Panel Basis Pengetahuan** (`GET /admin/basis-pengetahuan`) | `KnowledgeBaseController@index` | `gejala`, `penyakit`, `gejala_penyakit`, `penyakit_obat`, `obat` | `SELECT` seluruh `gejala`, `penyakit` (eager load `gejalas` & `obats`), dan `obat` terurut `ORDER BY kode`. |
+| **Tambah Gejala / Obat / Penyakit** (`POST /admin/basis-pengetahuan/*`) | `KnowledgeBaseController@storeGejala`, `storeObat`, `storePenyakit` | `gejala`, `obat`, `penyakit`, `gejala_penyakit`, `penyakit_obat` | Validasi unik `kode` (`SELECT COUNT`) lalu `INSERT`; khusus `storePenyakit` dilanjutkan `sync()` pada pivot `gejala_penyakit` dan `penyakit_obat`. |
+| **Buka Form Konsultasi** (`GET /diagnosis/form`) | `DiagnosisController@create`, `diagnosis/form.blade.php` | `gejala`, `users` | `SELECT` semua `gejala` (`ORDER BY kode`); `SELECT nama` dari `users WHERE role = 'petani'` (`ORDER BY nama`) untuk `<datalist>`. |
+| **Inferensi & Simpan Diagnosis** (`POST /diagnosis/proses`) | `DiagnosisController@store`, `FuzzyService::diagnose` | `gejala`, `penyakit`, `gejala_penyakit`, `penyakit_obat`, `obat`, `diagnosis`, `users`, `riwayat_diagnosis` | 1. **Read** basis pengetahuan oleh `FuzzyService`.<br>2. Jika invalid, berhenti tanpa write.<br>3. **`INSERT`** ke `diagnosis`.<br>4. **`SELECT` / `INSERT`** ke `users` (`firstOrCreate`, `role = 'petani'`, `password = null`) bila mode `petani` diisi.<br>5. **`INSERT`** ke `riwayat_diagnosis`. |
 | **Tampil Hasil Utama** (`GET /diagnosis/hasil/{id}`) | `DiagnosisController@show` | `diagnosis`, `penyakit`, `penyakit_obat`, `obat`, `riwayat_diagnosis`, `users` | `SELECT` 1 baris `diagnosis` (`findOrFail`) dengan eager loading `penyakit.obats` dan `riwayat.petani`. |
-| **Tampil Rincian Fuzzy** (`GET /diagnosis/hasil/{id}/rincian`) | `DiagnosisController@details`, `FuzzyService::diagnose`, `diagnosis/details.blade.php` | `diagnosis`, `penyakit`, `gejala`, `gejala_penyakit`, `penyakit_obat`, `obat`, `riwayat_diagnosis`, `users` | `SELECT` `diagnosis` + relasinya, lalu membaca `data_gejala` (JSON) untuk dihitung ulang lewat `FuzzyService::diagnose()`, ditambah `Gejala::all()` di Blade untuk pemetaan kode ke deskripsi gejala. |
-| **Tampil Riwayat** (`GET /riwayat`) | `DiagnosisController@history` | `riwayat_diagnosis`, `users`, `diagnosis`, `penyakit` | `SELECT COUNT(*)` + `SELECT` 15 baris per halaman (`ORDER BY tanggal DESC, id DESC`) disertai eager loading `petani` dan `diagnosis.penyakit`. |
-| **Hapus Satu Riwayat** (`DELETE /riwayat/{id}`) | `DiagnosisController@destroy` | `riwayat_diagnosis`, `diagnosis` | `SELECT` `riwayat_diagnosis` (`findOrFail`), lalu `DELETE` pada `diagnosis` terkait (otomatis men-cascade ke `riwayat_diagnosis`), diikuti `DELETE` pada `riwayat_diagnosis`. |
-| **Hapus Semua Riwayat** (`DELETE /riwayat`) | `DiagnosisController@destroyAll` | `riwayat_diagnosis`, `diagnosis` | `SELECT` seluruh `riwayat_diagnosis`, lalu loop `DELETE` masing-masing `diagnosis` terkait (beserta cascade `riwayat_diagnosis`) dan `riwayat_diagnosis`. |
+| **Tampil Rincian Fuzzy** (`GET /diagnosis/hasil/{id}/rincian`) | `DiagnosisController@details`, `FuzzyService::diagnose`, `diagnosis/details.blade.php` | `diagnosis`, `penyakit`, `gejala`, `gejala_penyakit`, `penyakit_obat`, `obat`, `riwayat_diagnosis`, `users` | `SELECT` `diagnosis` + relasinya, membaca `data_gejala` (JSON) untuk dihitung ulang lewat `FuzzyService::diagnose()`, ditambah `Gejala::all()` di Blade. |
+| **Tampil Riwayat** (`GET /riwayat`) | `DiagnosisController@history` | `riwayat_diagnosis`, `users`, `diagnosis`, `penyakit` | `SELECT COUNT(*)` + `SELECT` 15 baris per halaman (`ORDER BY tanggal DESC, id DESC`) dengan eager load `petani` dan `diagnosis.penyakit`. |
+| **Hapus Satu / Semua Riwayat** (`DELETE /riwayat/{id}` & `DELETE /riwayat`, *Khusus Developer*) | `DiagnosisController@destroy`, `destroyAll` | `riwayat_diagnosis`, `diagnosis` | `DELETE` pada `diagnosis` terkait (otomatis men-cascade ke `riwayat_diagnosis`), diikuti `DELETE` pada `riwayat_diagnosis`. |
 
 ---
 
-## 6. Data Awal Basis Pengetahuan (`DatabaseSeeder`)
+## 6. Data Awal Basis Pengetahuan & Akun RBAC (`DatabaseSeeder`)
 
-[`database/seeders/DatabaseSeeder.php`](../database/seeders/DatabaseSeeder.php) mengisi database dengan komposisi data berikut secara **idempoten** (`updateOrCreate` pada tabel master dan `sync` pada tabel pivot):
+[`database/seeders/DatabaseSeeder.php`](../database/seeders/DatabaseSeeder.php) mengisi database secara **idempoten** (`updateOrCreate` pada tabel master & `users`, serta `sync` pada tabel pivot):
 
 | Tabel | Jumlah Baris Awal | Ringkasan Isi |
 | :--- | :---: | :--- |
@@ -352,23 +354,20 @@ flowchart TD
 | `obat` | **8** | `O01` s.d. `O08` (bakterisida, hayati, fungisida, insektisida, drainase, jajar legowo, perlakuan benih) |
 | `gejala_penyakit` | **13** | `P01: [G01, G02]`, `P02: [G03, G04]`, `P03: [G05, G06]`, `P04: [G07, G10]`, `P05: [G08, G09]`, `P06: [G11, G12, G13]` |
 | `penyakit_obat` | **9** | `P01: [O01, O02]`, `P02: [O03]`, `P03: [O04, O08]`, `P04: [O05]`, `P05: [O04, O06]`, `P06: [O07]` |
-
-Karena menggunakan `updateOrCreate` dan `sync`, menjalankan `php artisan db:seed` berulang kali tidak akan menimbulkan duplikasi data master maupun duplikasi relasi pivot.
+| `users` | **2** | `admin` (`role: admin`, `Pakar Pertanian`) dan `developer` (`role: developer`, `Developer Sistem`) |
 
 ---
 
 ## 7. Catatan Teknis & Rekomendasi Optimasi Database
 
-Berdasarkan analisis langsung pada migrasi, factory, model, dan query yang berjalan saat ini, terdapat beberapa poin teknis yang perlu dicatat:
-
 1. **Ketidakcocokan `UserFactory` terhadap Constraint `users.nama`**:
-   Kolom `users.nama` pada migrasi `0001_01_01_000000_create_users_table.php` didefinisikan sebagai `NOT NULL` tanpa nilai default, sedangkan [`database/factories/UserFactory.php`](../database/factories/UserFactory.php) hanya mengisi kolom `name` (belum mengisi `nama`). Jika `User::factory()->create()` dipanggil tanpa override `'nama'`, query `INSERT` akan gagal dengan *integrity constraint violation*.
+   Kolom `users.nama` didefinisikan sebagai `NOT NULL` tanpa nilai default, sedangkan [`database/factories/UserFactory.php`](../database/factories/UserFactory.php) hanya mengisi kolom `name`. Jika `User::factory()->create()` dipanggil tanpa override `'nama'`, query `INSERT` akan gagal dengan *integrity constraint violation*.
 2. **Belum Ada Composite Unique Constraint pada Tabel Pivot**:
-   Tabel `gejala_penyakit` dan `penyakit_obat` saat ini hanya memiliki primary key `id` tanpa indeks unik gabungan (`unique(['penyakit_id', 'gejala_id'])` / `unique(['penyakit_id', 'obat_id'])`). Duplikasi saat ini dicegah di level aplikasi melalui `sync()` di `DatabaseSeeder`, belum dijaga di level skema database.
+   Tabel `gejala_penyakit` dan `penyakit_obat` saat ini hanya memiliki primary key `id` tanpa indeks unik gabungan (`unique(['penyakit_id', 'gejala_id'])` / `unique(['penyakit_id', 'obat_id'])`). Duplikasi dicegah di level aplikasi melalui `sync()`.
 3. **Belum Ada `DB::transaction()` pada Penyimpanan Multi-Tabel**:
-   Operasi tulis berantai pada `DiagnosisController@store()` (`diagnosis` → `users` → `riwayat_diagnosis`) dijalankan sebagai query terpisah tanpa transaksi atomik. Jika terjadi kegagalan di tengah proses, baris `diagnosis` dapat tertinggal tanpa pasangan `riwayat_diagnosis`.
+   Operasi tulis berantai pada `DiagnosisController@store()` (`diagnosis` → `users` → `riwayat_diagnosis`) dan `KnowledgeBaseController@storePenyakit()` (`penyakit` → `gejala_penyakit` → `penyakit_obat`) dijalankan tanpa transaksi atomik.
 4. **Efisiensi Query pada `destroyAll()` dan `details()`**:
-   - Pada `destroyAll()`, penghapusan dilakukan melalui loop `foreach` per baris (`N+1` delete query) dan memanggil `$riwayat->delete()` meskipun `diagnosis->delete()` sudah men-cascade penghapusan baris `riwayat_diagnosis`.
+   - Pada `destroyAll()`, penghapusan dilakukan melalui loop `foreach` per baris (`N+1` delete query) dan memanggil `$riwayat->delete()` meskipun `diagnosis->delete()` sudah men-cascade baris `riwayat_diagnosis`.
    - Pada `details()`, tabel `gejala` di-query dua kali dalam satu request: pertama oleh `FuzzyService::evaluateRulesAndAggregate()`, kedua oleh `Gejala::all()` di dalam `diagnosis/details.blade.php`.
 5. **Indeks Pengurutan Riwayat**:
-   Halaman riwayat mengurutkan data dengan `ORDER BY tanggal DESC, id DESC`. Untuk skala data kecil hal ini sangat cepat, namun jika jumlah catatan riwayat tumbuh besar, penambahan indeks komposit `(tanggal, id)` pada `riwayat_diagnosis` akan menjaga performa paginasi tetap optimal.
+   Halaman riwayat mengurutkan data dengan `ORDER BY tanggal DESC, id DESC`. Jika jumlah catatan riwayat tumbuh besar, penambahan indeks komposit `(tanggal, id)` pada `riwayat_diagnosis` akan menjaga performa paginasi tetap optimal.
