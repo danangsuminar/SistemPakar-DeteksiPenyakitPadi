@@ -130,6 +130,27 @@ composer setup
 composer dev
 ```
 
+### Opsi 3: Menjalankan Secara Lokal via Docker Compose
+Pastikan runtime Docker (misalnya Kiri atau Docker Desktop) sedang aktif, lalu jalankan:
+```bash
+# Build image dan nyalakan container app (PHP 8.4 + Apache) & db (MySQL 8.0)
+docker compose up -d --build
+```
+- Aplikasi otomatis menjalankan migrasi dan seeder, lalu dapat diakses di **`http://localhost:8000`**.
+- MySQL container diekspos pada port **`3307`** agar tidak bentrok dengan MySQL/XAMPP lokal di port `3306`.
+- Perintah pengelolaan lainnya:
+```bash
+# Melihat status & log container
+docker compose ps
+docker compose logs -f app
+
+# Menghentikan container (data database tetap aman pada volume mysql_data)
+docker compose down
+
+# Menghentikan container sekaligus menghapus volume database (reset total)
+docker compose down -v
+```
+
 ---
 
 ## 🧪 Pengujian Otomatis
@@ -191,6 +212,10 @@ deteksi-penyakit-padi/
 │           └── history.blade.php         # Halaman daftar riwayat & aksi hapus (khusus developer)
 ├── routes/
 │   └── web.php                           # Definisi rute publik, autentikasi, admin, & developer
+├── docker/
+│   └── entrypoint.sh                     # Script startup otomatis migrasi & seeder container
+├── Dockerfile                            # Multi-stage build (Composer, Node/Vite, PHP 8.4 + Apache)
+├── docker-compose.yml                    # Orkestrasi lokal service app (port 8000) & MySQL 8.0 (port 3307)
 └── tests/Feature/                        # Suite pengujian PHPUnit (termasuk RbacAuthTest)
 ```
 
