@@ -142,19 +142,20 @@ Tampilan antarmuka mengikuti panduan gaya minimalis bernuansa *Wise* (terdokumen
   - Body teks: `Plus Jakarta Sans`
 - **Bentuk Elemen**: Sudut membulat besar (`rounded-[24px]`, `rounded-[28px]`, `rounded-[32px]`) untuk kartu dan `rounded-full` untuk tombol/badge.
 
-### 3.3 Sticky Navbar & Kontrol Tampilan RBAC
+### 3.3 Sticky Navbar, Sidebar Mobile & Kontrol Tampilan RBAC
 
-Header bersifat `sticky top-0 z-50` dengan efek `backdrop-blur-md`:
+Header bersifat `sticky top-0 z-40` dengan efek `backdrop-blur-md` dan `print:hidden`:
 - **Logo** (kiri): tautan menuju `route('home')`.
-- **Menu Navigasi** (tengah, tampil pada `md:flex`):
+- **Navigasi & Aksi Desktop (`hidden md:flex`)**:
   - `Beranda` — aktif saat `request()->routeIs('home')`
   - `Diagnosis Penyakit` — aktif saat `request()->routeIs('diagnosis.form', 'diagnosis.show', 'diagnosis.details')`
   - `Riwayat & Laporan` — aktif saat `request()->routeIs('diagnosis.history')`
   - `Kelola Data` — hanya tampil saat `@auth` dan `auth()->user()->canManageKnowledgeBase()`, aktif saat `request()->routeIs('admin.knowledge-base.*')`
-- **Aksi Kanan**:
-  - Saat belum login (`@guest`): menampilkan tombol `Login` menuju `route('login')`.
-  - Saat sudah login (`@auth`): menampilkan badge peran (`Developer` / `Admin`) dan formulir tombol `Logout` (`POST` ke `route('logout')` dengan `@csrf`).
-  - Tombol CTA utama `Mulai Diagnosis` menuju `route('diagnosis.form')`.
+  - Aksi kanan: tombol `Login` saat `@guest`, atau badge peran (`Developer` / `Admin`) + form tombol `Logout` saat `@auth`, diikuti tombol CTA `Mulai Diagnosis`.
+- **Sidebar Drawer Mobile (`md:hidden print:hidden`)**:
+  - Di pojok kanan atas header tampil tombol *hamburger* (`#mobileMenuOpenBtn`) untuk membuka panel sidebar geser dari kanan (`#mobileSidebar`) beserta *backdrop* gelap (`#mobileSidebarBackdrop`).
+  - Memuat header sidebar + tombol tutup (`✕`), kartu info akun & badge peran saat `@auth`, seluruh daftar menu navigasi (termasuk `Kelola Data` bagi `admin`/`developer`), serta tombol CTA `Mulai Diagnosis` dan `Login Pengelola` / `Logout`.
+  - Dapat ditutup via tombol `✕`, klik *backdrop*, atau tombol keyboard `Escape`.
 
 ### 3.4 Sistem Notifikasi Global (Flash & Validasi Error)
 
@@ -293,6 +294,7 @@ Aplikasi tidak memuat library JS eksternal (seperti jQuery, Alpine.js, atau Axio
 
 | Fitur / Fungsi | Lokasi | Pemicu | Perilaku |
 | :--- | :--- | :--- | :--- |
+| `openMobileSidebar()` / `closeMobileSidebar()` | `layouts/app.blade.php` | Klik `#mobileMenuOpenBtn`, `#mobileMenuCloseBtn`, `#mobileSidebarBackdrop`, atau tombol `Escape` | Membuka/menutup sidebar drawer mobile dari sisi kanan (`translate-x-full`), mengatur `aria-expanded`, dan mengunci scroll `body` (`overflow-hidden`). |
 | `toggleFarmerInput(value)` | `diagnosis/form.blade.php` | `onchange` radio `tipe_pengguna` | Menampilkan `#farmerInputDiv` & memfokuskan `#nama_petani` saat `value === 'petani'`; menyembunyikan saat `guest`. |
 | `resetSymptoms()` | `diagnosis/form.blade.php` | `onclick` tombol `Reset Semua Gejala` | Mengatur ulang seluruh input radio dengan `value="Tidak ada gejala"` menjadi `checked = true`. |
 | Autocomplete Petani (`<datalist>`) | `diagnosis/form.blade.php` | Mengetik pada `#nama_petani` | Menampilkan saran nama petani (`role = 'petani'`) yang pernah tersimpan secara native oleh browser. |
@@ -320,5 +322,4 @@ Beberapa hal teknis pada kode frontend saat ini yang perlu diketahui saat pemeli
 
 1. **State Input Form Diagnosis Saat Error Validasi**: Controller mengirimkan `withInput()` ketika validasi gagal pada `DiagnosisController@store`, namun elemen radio `tipe_pengguna`, input `nama_petani`, dan radio `gejala[...]` di `diagnosis/form.blade.php` belum menggunakan helper `old(...)`. *(Pada `auth/login.blade.php`, input `username` sudah menggunakan `old('username')`.)*
 2. **Query Database di Dalam View Blade**: Terdapat dua query Eloquent yang dijalankan langsung dari file Blade, yakni `User::where('role', 'petani')->orderBy('nama')` pada `diagnosis/form.blade.php` dan `Gejala::all()->keyBy('kode')` pada `diagnosis/details.blade.php`.
-3. **Navigasi Mobile**: Daftar tautan menu di navbar (`layouts/app.blade.php`) menggunakan kelas `hidden md:flex` dan belum memiliki menu *hamburger/drawer* untuk layar kecil; pengguna mobile tetap dapat mengakses tombol `Login`/`Logout`, CTA `Mulai Diagnosis`, serta tautan navigasi di footer.
-4. **Berkas Tidak Terpakai**: `resources/views/welcome.blade.php` masih tersimpan sebagai template bawaan instalasi Laravel dan tidak dipanggil oleh route mana pun. `resources/js/app.js` juga masih kosong karena seluruh skrip kecil ditulis inline di masing-masing Blade view.
+3. **Berkas Tidak Terpakai**: `resources/views/welcome.blade.php` masih tersimpan sebagai template bawaan instalasi Laravel dan tidak dipanggil oleh route mana pun. `resources/js/app.js` juga masih kosong karena seluruh skrip kecil ditulis inline di masing-masing Blade view.
