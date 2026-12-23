@@ -30,10 +30,18 @@ class DiagnosisController extends Controller
     /**
      * Menampilkan Form Diagnosis Gejala
      */
-    public function create()
+    public function create(Request $request)
     {
         $gejalas = Gejala::orderBy('kode')->get();
-        return view('diagnosis.form', compact('gejalas'));
+        $draft = [];
+
+        if ($request->boolean('restore')) {
+            $draft = $request->session()->get('diagnosis_draft', []);
+        } else {
+            $request->session()->forget('diagnosis_draft');
+        }
+
+        return view('diagnosis.form', compact('gejalas', 'draft'));
     }
 
     /**
@@ -60,12 +68,18 @@ class DiagnosisController extends Controller
 
         $result = $this->fuzzyService->diagnose($inputSymptoms);
 
-        // 2. Validasi: Jika user memasukkan gejala, namun tidak terdeteksi penyakit apapun
+        // 2. Jika user memasukkan gejala, namun tidak terdeteksi penyakit apapun
         if ($hasSymptoms && $result['penyakit_id'] === null) {
-            return redirect()->back()->withInput()->withErrors([
-                'gejala' => 'Gejala tidak valid, silahkan masukkan ulang gejala. Gejala yang Anda pilih tidak merujuk pada suatu penyakit.'
+            $request->session()->put('diagnosis_draft', [
+                'tipe_pengguna' => $request->input('tipe_pengguna', 'guest'),
+                'nama_petani'   => $request->input('nama_petani', ''),
+                'gejala'        => $inputSymptoms,
             ]);
+
+            return redirect()->route('diagnosis.inconclusive');
         }
+
+        $request->session()->forget('diagnosis_draft');
 
         // 3. Simpan tabel diagnosis
         $diagnosis = Diagnosis::create([
@@ -110,6 +124,18 @@ class DiagnosisController extends Controller
 
         return redirect()->route('diagnosis.show', $diagnosis->id)
             ->with('success', 'Diagnosis berhasil dilakukan menggunakan algoritma Fuzzy Mamdani.');
+    }
+
+    /**
+     * Menampilkan Halaman Hasil Belum Dapat Dipastikan (tanpa menyimpan ke database)
+     */
+    public function inconclusive(Request $request)
+    {
+        if (! $request->session()->has('diagnosis_draft')) {
+            return redirect()->route('diagnosis.form');
+        }
+
+        return view('diagnosis.inconclusive');
     }
 
     /**

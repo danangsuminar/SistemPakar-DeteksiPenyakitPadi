@@ -5,6 +5,9 @@
 @section('content')
 @php
     $previousFarmers = \App\Models\User::where('role', 'petani')->orderBy('nama')->pluck('nama')->unique();
+    $selectedTipe = old('tipe_pengguna', $draft['tipe_pengguna'] ?? 'guest');
+    $selectedNama = old('nama_petani', $draft['nama_petani'] ?? '');
+    $selectedGejala = old('gejala', $draft['gejala'] ?? []);
 @endphp
 
 <div class="max-w-4xl mx-auto space-y-10">
@@ -43,7 +46,7 @@
             <!-- Radio Pilihan Tipe Pengguna -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label class="cursor-pointer">
-                    <input type="radio" name="tipe_pengguna" value="guest" class="peer hidden" checked onchange="toggleFarmerInput(this.value)">
+                    <input type="radio" name="tipe_pengguna" value="guest" class="peer hidden" {{ $selectedTipe !== 'petani' ? 'checked' : '' }} onchange="toggleFarmerInput(this.value)">
                     <div class="p-4 rounded-2xl border-2 border-gray-200 peer-checked:border-[#0e0f0c] peer-checked:bg-[#f5f7f3] transition-all flex items-center gap-3">
                         <div class="w-6 h-6 rounded-full border-2 border-gray-300 peer-checked:border-[#0e0f0c] peer-checked:bg-[#9fe870] flex items-center justify-center">
                             <span class="w-2 h-2 rounded-full bg-[#0e0f0c] opacity-0 peer-checked:opacity-100"></span>
@@ -56,7 +59,7 @@
                 </label>
 
                 <label class="cursor-pointer">
-                    <input type="radio" name="tipe_pengguna" value="petani" class="peer hidden" onchange="toggleFarmerInput(this.value)">
+                    <input type="radio" name="tipe_pengguna" value="petani" class="peer hidden" {{ $selectedTipe === 'petani' ? 'checked' : '' }} onchange="toggleFarmerInput(this.value)">
                     <div class="p-4 rounded-2xl border-2 border-gray-200 peer-checked:border-[#0e0f0c] peer-checked:bg-[#f5f7f3] transition-all flex items-center gap-3">
                         <div class="w-6 h-6 rounded-full border-2 border-gray-300 peer-checked:border-[#0e0f0c] peer-checked:bg-[#9fe870] flex items-center justify-center">
                             <span class="w-2 h-2 rounded-full bg-[#0e0f0c] opacity-0 peer-checked:opacity-100"></span>
@@ -70,12 +73,13 @@
             </div>
 
             <!-- Input Nama Petani (Tersembunyi jika Guest) -->
-            <div id="farmerInputDiv" class="hidden pt-2 animate-fade-in">
+            <div id="farmerInputDiv" class="{{ $selectedTipe === 'petani' ? '' : 'hidden' }} pt-2 animate-fade-in">
                 <label for="nama_petani" class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">
                     Nama Petani / Kelompok Tani
                 </label>
                 <div class="relative">
                     <input type="text" name="nama_petani" id="nama_petani" list="daftarPetani"
+                           value="{{ $selectedNama }}"
                            placeholder="Contoh: Pak Budi (Kelompok Tani Tani Makmur)"
                            class="w-full bg-gray-50 border border-gray-300 rounded-2xl px-4 py-3.5 text-sm font-medium focus:ring-2 focus:ring-[#9fe870] focus:border-[#0e0f0c] outline-none transition-all text-[#0e0f0c]">
                     
@@ -112,6 +116,9 @@
 
             <div class="space-y-4 pt-2">
                 @foreach ($gejalas as $gejala)
+                    @php
+                        $currentVal = $selectedGejala[$gejala->kode] ?? 'Tidak ada gejala';
+                    @endphp
                     <div class="p-5 rounded-2xl bg-[#f5f6f4]/60 border border-gray-200/80 hover:border-gray-300 transition-all">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-3">
                             <div class="flex items-start gap-3">
@@ -128,7 +135,7 @@
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mt-4">
                             <!-- Tidak Ada -->
                             <label class="cursor-pointer">
-                                <input type="radio" name="gejala[{{ $gejala->kode }}]" value="Tidak ada gejala" class="peer hidden" checked>
+                                <input type="radio" name="gejala[{{ $gejala->kode }}]" value="Tidak ada gejala" class="peer hidden" {{ $currentVal === 'Tidak ada gejala' ? 'checked' : '' }}>
                                 <div class="text-center py-2 px-3 rounded-xl border border-gray-300 bg-white peer-checked:bg-gray-800 peer-checked:border-gray-800 peer-checked:text-white transition-all text-xs font-semibold shadow-2xs hover:bg-gray-50 peer-checked:hover:bg-gray-800">
                                     Tidak Ada (0%)
                                 </div>
@@ -136,7 +143,7 @@
 
                             <!-- Ringan -->
                             <label class="cursor-pointer">
-                                <input type="radio" name="gejala[{{ $gejala->kode }}]" value="Ringan" class="peer hidden">
+                                <input type="radio" name="gejala[{{ $gejala->kode }}]" value="Ringan" class="peer hidden" {{ $currentVal === 'Ringan' ? 'checked' : '' }}>
                                 <div class="text-center py-2 px-3 rounded-xl border border-gray-300 bg-white peer-checked:bg-amber-100 peer-checked:border-amber-500 peer-checked:text-amber-900 transition-all text-xs font-semibold shadow-2xs hover:bg-amber-50/50">
                                     Ringan (25%)
                                 </div>
@@ -144,7 +151,7 @@
 
                             <!-- Sedang -->
                             <label class="cursor-pointer">
-                                <input type="radio" name="gejala[{{ $gejala->kode }}]" value="Sedang" class="peer hidden">
+                                <input type="radio" name="gejala[{{ $gejala->kode }}]" value="Sedang" class="peer hidden" {{ $currentVal === 'Sedang' ? 'checked' : '' }}>
                                 <div class="text-center py-2 px-3 rounded-xl border border-gray-300 bg-white peer-checked:bg-orange-100 peer-checked:border-orange-500 peer-checked:text-orange-900 transition-all text-xs font-semibold shadow-2xs hover:bg-orange-50/50">
                                     Sedang (50%)
                                 </div>
@@ -152,7 +159,7 @@
 
                             <!-- Berat -->
                             <label class="cursor-pointer">
-                                <input type="radio" name="gejala[{{ $gejala->kode }}]" value="Berat" class="peer hidden">
+                                <input type="radio" name="gejala[{{ $gejala->kode }}]" value="Berat" class="peer hidden" {{ $currentVal === 'Berat' ? 'checked' : '' }}>
                                 <div class="text-center py-2 px-3 rounded-xl border border-gray-300 bg-white peer-checked:bg-red-100 peer-checked:border-red-600 peer-checked:text-red-900 transition-all text-xs font-semibold shadow-2xs hover:bg-red-50/50">
                                     Berat (85%)
                                 </div>

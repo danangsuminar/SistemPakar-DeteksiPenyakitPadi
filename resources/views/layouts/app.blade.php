@@ -61,7 +61,7 @@
 
             <nav class="hidden md:flex items-center gap-8 font-medium text-sm">
                 <a href="{{ route('home') }}" class="hover:text-[#9fe870] transition-colors {{ request()->routeIs('home') ? 'text-[#9fe870] font-semibold' : 'text-gray-300' }}">Beranda</a>
-                <a href="{{ route('diagnosis.form') }}" class="hover:text-[#9fe870] transition-colors {{ request()->routeIs('diagnosis.form', 'diagnosis.show', 'diagnosis.details') ? 'text-[#9fe870] font-semibold' : 'text-gray-300' }}">Diagnosis Penyakit</a>
+                <a href="{{ route('diagnosis.form') }}" class="hover:text-[#9fe870] transition-colors {{ request()->routeIs('diagnosis.form', 'diagnosis.show', 'diagnosis.details', 'diagnosis.inconclusive') ? 'text-[#9fe870] font-semibold' : 'text-gray-300' }}">Diagnosis Penyakit</a>
                 <a href="{{ route('diagnosis.history') }}" class="hover:text-[#9fe870] transition-colors {{ request()->routeIs('diagnosis.history') ? 'text-[#9fe870] font-semibold' : 'text-gray-300' }}">Riwayat & Laporan</a>
                 @auth
                     @if (auth()->user()->canManageKnowledgeBase())
@@ -156,7 +156,7 @@
                 <a href="{{ route('home') }}" class="px-4 py-3 rounded-2xl transition-colors {{ request()->routeIs('home') ? 'bg-[#9fe870]/15 text-[#9fe870] font-semibold' : 'text-gray-300 hover:bg-white/5 hover:text-white' }}">
                     Beranda
                 </a>
-                <a href="{{ route('diagnosis.form') }}" class="px-4 py-3 rounded-2xl transition-colors {{ request()->routeIs('diagnosis.form', 'diagnosis.show', 'diagnosis.details') ? 'bg-[#9fe870]/15 text-[#9fe870] font-semibold' : 'text-gray-300 hover:bg-white/5 hover:text-white' }}">
+                <a href="{{ route('diagnosis.form') }}" class="px-4 py-3 rounded-2xl transition-colors {{ request()->routeIs('diagnosis.form', 'diagnosis.show', 'diagnosis.details', 'diagnosis.inconclusive') ? 'bg-[#9fe870]/15 text-[#9fe870] font-semibold' : 'text-gray-300 hover:bg-white/5 hover:text-white' }}">
                     Diagnosis Penyakit
                 </a>
                 <a href="{{ route('diagnosis.history') }}" class="px-4 py-3 rounded-2xl transition-colors {{ request()->routeIs('diagnosis.history') ? 'bg-[#9fe870]/15 text-[#9fe870] font-semibold' : 'text-gray-300 hover:bg-white/5 hover:text-white' }}">
